@@ -232,7 +232,8 @@ ensure_metrics_server() {
   fi
 
   echo "🔧 Patching metrics-server for bare-metal..."
-  kubectl patch deployment metrics-server -n kube-system \
+  local p1 p2 p3
+  p1="$(kubectl patch deployment metrics-server -n kube-system \
     --type='json' \
     -p='[
       {
@@ -247,26 +248,35 @@ ensure_metrics_server() {
           "--metric-resolution=15s"
         ]
       }
-    ]'
+    ]')"
 
-  kubectl patch deployment metrics-server -n kube-system \
+  p2="$(kubectl patch deployment metrics-server -n kube-system \
     --type='json' \
     -p='[
       { "op": "remove", "path": "/spec/template/spec/containers/0/ports" },
       { "op": "add", "path": "/spec/template/spec/containers/0/ports", "value": [
           { "containerPort": 4443, "name": "https", "protocol": "TCP" }
       ]}
-    ]'
+    ]')"
 
-  kubectl patch service metrics-server -n kube-system \
+  p3="$(kubectl patch service metrics-server -n kube-system \
     --type='json' \
     -p='[
       { "op": "replace", "path": "/spec/ports/0/port", "value": 443 },
       { "op": "replace", "path": "/spec/ports/0/targetPort", "value": 4443 }
-    ]'
+    ]')"
 
-  kubectl delete pod -n kube-system -l k8s-app=metrics-server
-  kubectl rollout status deployment metrics-server -n kube-system --timeout=60s
+  echo "   ${p1}"
+  echo "   ${p2}"
+  echo "   ${p3}"
+
+  if [[ "${p1}" != *"(no change)"* || "${p2}" != *"(no change)"* || "${p3}" != *"(no change)"* ]]; then
+    echo "🔄 Restarting metrics-server to apply updated bare-metal config..."
+    kubectl delete pod -n kube-system -l k8s-app=metrics-server
+    kubectl rollout status deployment metrics-server -n kube-system --timeout=60s
+  else
+    echo "   metrics-server already configured; skipping pod restart."
+  fi
 
   until kubectl get --raw /apis/metrics.k8s.io/v1beta1 >/dev/null 2>&1; do
     echo "   Metrics API not ready yet..."
