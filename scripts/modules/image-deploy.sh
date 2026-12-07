@@ -282,14 +282,11 @@ ensure_metrics_server() {
 ensure_traefik_helm() {
   echo "🔧 Ensuring Traefik controller is installed via Helm..."
 
-  kubectl get crd -o name | grep gateway.networking.k8s.io \
-    | xargs --no-run-if-empty kubectl delete --ignore-not-found || true
-
   kubectl apply --server-side --force-conflicts \
     -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.5.1/experimental-install.yaml
 
   helm repo add traefik https://traefik.github.io/charts >/dev/null 2>&1 || true
-  helm repo update >/dev/null 2>&1
+  helm repo update traefik >/dev/null 2>&1
 
   helm upgrade --install traefik traefik/traefik \
     --namespace traefik \
