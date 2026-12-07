@@ -307,7 +307,7 @@ ensure_traefik_helm() {
     --ignore-not-found >/dev/null 2>&1 || true
 
   local gh_host="github.com"
-  local gw_path="/kubernetes-sigs/gateway-api/releases/download/v1.5.1/standard-install.yaml"
+  local gw_path="/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml"
   local gw_crd_url="https://${gh_host}${gw_path}"
 
   local traefik_host="traefik.github.io"
