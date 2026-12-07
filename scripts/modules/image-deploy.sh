@@ -292,10 +292,20 @@ ensure_metrics_server() {
 ensure_traefik_helm() {
   echo "🔧 Ensuring Traefik controller is installed via Helm..."
 
-  kubectl apply --server-side --force-conflicts \
-    -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.5.1/experimental-install.yaml
+  # Remove experimental-only CRDs if previously installed so Traefik doesn't attempt to watch them
+  kubectl delete crd \
+    listenersets.gateway.networking.k8s.io \
+    tcproutes.gateway.networking.k8s.io \
+    tlsroutes.gateway.networking.k8s.io \
+    udproutes.gateway.networking.k8s.io \
+    xbackendtrafficpolicies.gateway.networking.x-k8s.io \
+    xmeshes.gateway.networking.x-k8s.io \
+    --ignore-not-found >/dev/null 2>&1 || true
 
-  helm repo add traefik https://traefik.github.io/charts >/dev/null 2>&1 || true
+  kubectl apply --server-side --force-conflicts \
+    -f https://github.com
+
+  helm repo add traefik https://github.io >/dev/null 2>&1 || true
   helm repo update traefik >/dev/null 2>&1
 
   helm upgrade --install traefik traefik/traefik \
@@ -303,9 +313,6 @@ ensure_traefik_helm() {
     --create-namespace \
     -f "${PROJECT_ROOT}/traefik/traefik-values.yaml"
 
-  kubectl scale deploy/traefik --replicas=0 -n traefik
-  kubectl wait --for=delete pod -l app.kubernetes.io/name=traefik -n traefik --timeout=60s 2>/dev/null || true
-  kubectl scale deploy/traefik --replicas=1 -n traefik
   kubectl rollout status deploy/traefik -n traefik --timeout=120s
 
   echo "✅ Traefik installed or updated."
