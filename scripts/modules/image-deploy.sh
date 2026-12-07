@@ -92,9 +92,8 @@ build_image_arm() {
 
   tar -C "${CONTEXT}" -cf - . \
     | ssh "${ARM_NODE}" "
-        docker build \
+        DOCKER_BUILDKIT=1 docker build \
           --no-cache \
-          --build-arg BUILD_SHA='${TAG}' \
           --label 'org.opencontainers.image.revision=${TAG}' \
           --label 'org.opencontainers.image.version=${TAG}' \
           --label 'org.opencontainers.image.title=${IMAGE_NAME_BASE}' \
