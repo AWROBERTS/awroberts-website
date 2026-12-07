@@ -306,10 +306,16 @@ ensure_traefik_helm() {
     xmeshes.gateway.networking.x-k8s.io \
     --ignore-not-found >/dev/null 2>&1 || true
 
-  local gw_crd_url="https://github.com"
+  local gh_host="github.com"
+  local gw_path="/kubernetes-sigs/gateway-api/releases/download/v1.5.1/standard-install.yaml"
+  local gw_crd_url="https://${gh_host}${gw_path}"
+
+  local traefik_host="traefik.github.io"
+  local traefik_repo_url="https://${traefik_host}/charts"
+
   kubectl apply --server-side --force-conflicts -f "${gw_crd_url}"
 
-  helm repo add traefik https://github.io >/dev/null 2>&1 || true
+  helm repo add traefik "${traefik_repo_url}" >/dev/null 2>&1 || true
   helm repo update traefik >/dev/null 2>&1
 
   helm upgrade --install traefik traefik/traefik \
