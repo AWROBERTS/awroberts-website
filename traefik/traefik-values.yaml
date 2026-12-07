@@ -5,9 +5,15 @@ accessLog:
   enabled: true
   format: json
 
+providers:
+  kubernetesGateway:
+    enabled: true
+    experimentalChannel: true
+    namespaces:
+      - traefik
+      - awroberts
+
 additionalArguments:
-  - "--providers.kubernetesgateway=true"
-  - "--providers.kubernetesgateway.namespaces=traefik,awroberts"
   - "--entrypoints.websecure.http.tls=true"
 
 gateway:
