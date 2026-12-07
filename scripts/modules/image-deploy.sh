@@ -292,7 +292,11 @@ ensure_metrics_server() {
 ensure_traefik_helm() {
   echo "🔧 Ensuring Traefik controller is installed via Helm..."
 
-  # Remove experimental-only CRDs if previously installed so Traefik doesn't attempt to watch them
+  # Remove experimental-only CRDs and safe-upgrades policy if previously installed
+  kubectl delete validatingadmissionpolicy,validatingadmissionpolicybinding \
+    safe-upgrades.gateway.networking.k8s.io \
+    --ignore-not-found >/dev/null 2>&1 || true
+
   kubectl delete crd \
     listenersets.gateway.networking.k8s.io \
     tcproutes.gateway.networking.k8s.io \
@@ -302,8 +306,8 @@ ensure_traefik_helm() {
     xmeshes.gateway.networking.x-k8s.io \
     --ignore-not-found >/dev/null 2>&1 || true
 
-  kubectl apply --server-side --force-conflicts \
-    -f https://github.com
+  local gw_crd_url="https://github.com"
+  kubectl apply --server-side --force-conflicts -f "${gw_crd_url}"
 
   helm repo add traefik https://github.io >/dev/null 2>&1 || true
   helm repo update traefik >/dev/null 2>&1
