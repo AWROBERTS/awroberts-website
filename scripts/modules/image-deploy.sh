@@ -318,6 +318,15 @@ ensure_traefik_helm() {
   helm repo add traefik "${traefik_repo_url}" >/dev/null 2>&1 || true
   helm repo update traefik >/dev/null 2>&1
 
+  # Transfer ownership of existing GatewayClass to the traefik Helm release
+  if kubectl get gatewayclass traefik >/dev/null 2>&1; then
+    kubectl label gatewayclass traefik app.kubernetes.io/managed-by=Helm --overwrite >/dev/null
+    kubectl annotate gatewayclass traefik \
+      meta.helm.sh/release-name=traefik \
+      meta.helm.sh/release-namespace=traefik \
+      --overwrite >/dev/null
+  fi
+
   helm upgrade --install traefik traefik/traefik \
     --namespace traefik \
     --create-namespace \
