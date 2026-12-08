@@ -35,6 +35,10 @@ let videoLayerReady = false;
 let lastVideoTime = -1;
 let hasVideoFrame = false;
 
+function getTargetPixelDensity() {
+  return Math.min(window.devicePixelRatio || 1, 2);
+}
+
 // ----------------------------------------------------
 // CODESPACE INITIALIZATION PIPELINE
 // ----------------------------------------------------
@@ -44,7 +48,7 @@ export function initRenderLayers(p5Instance) {
   videoSourceReady = true;
 
   videoLayer = p5Instance.createGraphics(p5Instance.windowWidth, p5Instance.windowHeight);
-  videoLayer.pixelDensity(1);
+  videoLayer.pixelDensity(getTargetPixelDensity());
   videoLayer.clear();
   videoLayerReady = true;
   videoLayerCtx = videoLayer.drawingContext;
@@ -83,7 +87,7 @@ export function updateVideoFrame() {
 
   if (hasVideoFrame && !hasAdvanced) return true;
 
-  // Set a clean 720p internal sampling size boundary to limit main thread strain
+  // Set a clean 720p internal sampling size boundary ONLY for fast getImageData() pixel reads
   const sampleW = 1280;
   const sampleH = 720;
 
@@ -94,23 +98,29 @@ export function updateVideoFrame() {
     videoSourceHeight = sampleH;
   }
 
-  if (videoLayer.width !== awrWeb.width || videoLayer.height !== awrWeb.height) {
+  const targetDpr = getTargetPixelDensity();
+  if (
+    videoLayer.width !== awrWeb.width ||
+    videoLayer.height !== awrWeb.height ||
+    videoLayer._pixelDensity !== targetDpr
+  ) {
     videoLayer.resizeCanvas(awrWeb.width, awrWeb.height);
-    videoLayer.pixelDensity(1);
+    videoLayer.pixelDensity(targetDpr);
     videoLayerCtx = videoLayer.drawingContext;
   }
 
   try {
-    // 1. Draw raw high-fidelity 4K frame downscaled into our 720p memory buffer canvas
+    // 1. Downscale to 720p offscreen buffer strictly for fast pixel color sampling
     videoSourceCtx.drawImage(bgVideoEl, 0, 0, sampleW, sampleH);
 
-    const destW = videoLayer.width;
-    const destH = videoLayer.height;
+    // 2. Draw raw 4K video directly onto the visual canvas layer at full native backing resolution
+    const backingW = videoLayerCtx.canvas.width;
+    const backingH = videoLayerCtx.canvas.height;
 
-    // 2. Draw scaled back up on the visual canvas layer to maintain crystal clear screen sharpness
     videoLayerCtx.save();
-    videoLayerCtx.clearRect(0, 0, destW, destH);
-    videoLayerCtx.drawImage(videoSourceCanvas, 0, 0, sampleW, sampleH, 0, 0, destW, destH);
+    videoLayerCtx.setTransform(1, 0, 0, 1, 0, 0);
+    videoLayerCtx.clearRect(0, 0, backingW, backingH);
+    videoLayerCtx.drawImage(bgVideoEl, 0, 0, backingW, backingH);
     videoLayerCtx.restore();
 
     lastVideoTime = currentTime;
@@ -132,11 +142,9 @@ export function updateVideoFrame() {
 export function sampleVideoColumn(x) {
   if (!videoSourceReady || !hasVideoFrame) return null;
   try {
-    // Map the full-viewport X position down to the matching relative coordinate in our 720p canvas
     const scaleX = (x / awrWeb.width) * videoSourceWidth;
     const px = Math.floor(Math.max(0, Math.min(scaleX, videoSourceWidth - 1)));
 
-    // CRUCIAL FIX: Samples from videoSourceCtx (720px tall) instead of reading full screen context height.
     return videoSourceCtx.getImageData(px, 0, 1, videoSourceHeight).data;
   } catch (err) {
     return null;
@@ -164,7 +172,7 @@ export function sampleVideoColor(x, y) {
 let currentMobileImg = null;
 let nextMobileImg = null;
 let blendStartMillis = null;
-const BLEND_DURATION = 2000; // FIXED: Stretches the cross-fade across the entire 2-second heartbeat
+const BLEND_DURATION = 2000;
 
 export function stageNextMobileFrame(freshImage) {
   if (!currentMobileImg) {
@@ -243,7 +251,6 @@ export function drawBackgroundFallback() {
     let elapsed = awrWeb.millis() - blendStartMillis;
     let progress = awrWeb.constrain(elapsed / BLEND_DURATION, 0, 1);
 
-    // SINE INTERPOLATION CURVE: Smooth sinusoidal wave multiplier
     let sineProgress = (1 - Math.cos(progress * Math.PI)) / 2;
 
     let currentAlpha = awrWeb.constrain((1 - sineProgress) * 255, 0, 255);
@@ -280,7 +287,6 @@ export function drawVideo() {
     alpha = easedT * 255;
   }
 
-  // Only draw the static poster while the video is still buffering or mid-crossfade
   if (alpha < 255) {
     drawBackgroundFallback();
   }
@@ -291,8 +297,8 @@ export function drawVideo() {
   awrWeb.drawingContext.globalAlpha = alpha / 255;
   awrWeb.imageMode(awrWeb.CENTER);
 
-  let vidW = videoLayer.width > 10 ? videoLayer.width : 3840;
-  let vidH = videoLayer.height > 10 ? videoLayer.height : 2160;
+  let vidW = bgVideoEl.videoWidth > 10 ? bgVideoEl.videoWidth : 3840;
+  let vidH = bgVideoEl.videoHeight > 10 ? bgVideoEl.videoHeight : 2160;
 
   let scaleX = awrWeb.width / vidW;
   let scaleY = awrWeb.height / vidH;
