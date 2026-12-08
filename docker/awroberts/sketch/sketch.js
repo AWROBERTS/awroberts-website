@@ -48,6 +48,10 @@ const sketch = (awrWeb) => {
     awrWeb.pixelDensity(getOverlayPixelDensity());
 
     const canvas = awrWeb.createCanvas(awrWeb.windowWidth, awrWeb.windowHeight);
+
+    awrWeb.drawingContext.imageSmoothingEnabled = true;
+    awrWeb.drawingContext.imageSmoothingQuality = 'high';
+
     canvas.parent('canvas-container');
     canvas.style('position', 'absolute');
     canvas.style('top', '0');
@@ -101,6 +105,10 @@ const sketch = (awrWeb) => {
   awrWeb.windowResized = () => {
     awrWeb.pixelDensity(getOverlayPixelDensity());
     awrWeb.resizeCanvas(awrWeb.windowWidth, awrWeb.windowHeight);
+
+    awrWeb.drawingContext.imageSmoothingEnabled = true;
+    awrWeb.drawingContext.imageSmoothingQuality = 'high';
+
     handleResize();
     handleScanLinesResize();
   };
