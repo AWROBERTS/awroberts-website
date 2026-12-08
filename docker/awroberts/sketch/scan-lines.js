@@ -50,11 +50,12 @@ function lineHash(y, seed) {
 
 // Sample video RGB at a given column and row from a Uint8ClampedArray column buffer
 function colRGB(colData, colHeight, y) {
-  if (!colData || colHeight === 0) return;
+  if (!colData || colHeight === 0) return new Array(0, 0, 0);
   const vidY = Math.min(Math.max(Math.floor(y), 0), colHeight - 1);
   const idx  = vidY * 4;
-  return [colData[idx], colData[idx + 1], colData[idx + 2]];
+  return new Array(colData[idx], colData[idx + 1], colData[idx + 2]);
 }
+
 
 // Build a 1×(LINE_SPACING*dpr) tile canvas: first rows lit (white), rest transparent.
 // Used as a repeating CanvasPattern so the scanline mask is a single fillRect per frame.
