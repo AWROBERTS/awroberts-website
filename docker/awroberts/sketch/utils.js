@@ -5,5 +5,6 @@ export function isMobileDevice() {
 }
 
 export function getOverlayPixelDensity() {
-  return 1;
+  if (isMobileDevice()) return 1;
+  return Math.min(window.devicePixelRatio || 1, 2);
 }
