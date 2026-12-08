@@ -22,9 +22,6 @@ export let bgPosterImg = null;
 export let isRecoveringFromStall = false;
 let watchdogFrozenSince = null;
 
-// File-level counter accessible by both setupVideoEvents and setupHLS
-let continuousStallCount = 0;
-
 const HlsGlobal = window.Hls;
 
 // -----------------------------
@@ -36,9 +33,6 @@ export const isMobile =
 // Direct desktop to your pristine 4K copy stream path
 const VIDEO_URL = "/stream/index.m3u8?v=" + Date.now();
 const POSTER_URL = "/background-poster.png";
-
-// Mobile image-loop configuration timer pointer
-let mobileTimer = null;
 
 // -----------------------------
 // PRELOAD
@@ -82,34 +76,27 @@ export function initVideoSystem() {
         awrWeb.loadImage(
           cacheBustUrl,
           (freshPoster) => {
-            // Drop the frame instantly if a newer request already finished before this one
             if (requestTimestamp < latestRenderedTimestamp) {
               console.warn("Discarding out-of-order network frame to prevent time-travel glitch");
-              // Chain the next fetch immediately
-              setTimeout(fetchNextMobileFrame, 2000);
+              setTimeout(fetchNextMobileFrame, 500);
               return;
             }
 
             if (freshPoster) {
               latestRenderedTimestamp = requestTimestamp;
               bgPosterImg = freshPoster;
-
-              // Hand the image down to your drawing engine
               renderModule.stageNextMobileFrame(freshPoster);
             }
 
-            // Chain the next fetch ONLY after the current frame is fully resolved and rendering
-            setTimeout(fetchNextMobileFrame, 2000);
+            setTimeout(fetchNextMobileFrame, 500);
           },
           (err) => {
             console.warn("Mobile packet fetch slip, retrying...", err);
-            // If the network drops a packet, wait 2 seconds and try again gracefully
-            setTimeout(fetchNextMobileFrame, 2000);
+            setTimeout(fetchNextMobileFrame, 500);
           }
         );
       }
 
-      // Start the sequential processing chain
       fetchNextMobileFrame();
 
     }).catch(err => console.error("Mobile graphics mapping failure", err));
@@ -138,19 +125,22 @@ export function initVideoSystem() {
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible" || !bgVideoEl) return;
-    console.log("Tab visible — seeking to live edge");
+    console.log("Tab visible — resuming live stream");
+
     if (hlsInstance) {
       hlsInstance.startLoad(-1);
-      const livePos = hlsInstance.liveSyncPosition;
-      if (livePos != null && isFinite(livePos)) {
-        bgVideoEl.currentTime = livePos;
-      }
-    } else {
-      const seekable = bgVideoEl.seekable;
-      if (seekable && seekable.length > 0) {
-        bgVideoEl.currentTime = seekable.end(seekable.length - 1);
+    }
+
+    // Only seek if currentTime fell behind the live DVR window; otherwise let hls.js catch up smoothly
+    const seekable = bgVideoEl.seekable;
+    if (seekable && seekable.length > 0) {
+      const winStart = seekable.start(0);
+      const winEnd = seekable.end(seekable.length - 1);
+      if (bgVideoEl.currentTime < winStart || bgVideoEl.currentTime > winEnd) {
+        bgVideoEl.currentTime = Math.max(winStart, winEnd - 4);
       }
     }
+
     if (bgVideoEl.paused) {
       bgVideoEl.play().catch(err => console.warn("play() after visibility:", err));
     }
@@ -158,17 +148,22 @@ export function initVideoSystem() {
 
   let watchdogLastTime = -1;
   setInterval(() => {
-    if (!bgVideoEl || !videoReady) return;
+    if (!bgVideoEl || !videoReady || document.hidden) return;
+
     if (bgVideoEl.ended) {
       console.warn("Video watchdog: ended state, reinitialising HLS");
       watchdogFrozenSince = null;
-      if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+      isRecoveringFromStall = false;
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
       videoReady = false;
       setupHLS();
       return;
     }
 
-    if (bgVideoEl.paused || isRecoveringFromStall) {
+    if (bgVideoEl.paused) {
       watchdogFrozenSince = null;
       watchdogLastTime = bgVideoEl.currentTime;
       return;
@@ -178,26 +173,36 @@ export function initVideoSystem() {
     if (ct === watchdogLastTime) {
       if (watchdogFrozenSince === null) {
         watchdogFrozenSince = Date.now();
-      } else if (Date.now() - watchdogFrozenSince > 5000) {
-        console.warn("Video watchdog: frozen, restarting HLS");
+      } else if (Date.now() - watchdogFrozenSince > 4000) {
+        console.warn("Video watchdog: frozen for >4s, recovering live playback");
         watchdogFrozenSince = null;
         isRecoveringFromStall = true;
 
-        if (hlsInstance) {
-          hlsInstance.stopLoad();
-          hlsInstance.startLoad(-1);
-        } else {
-          const seekable = bgVideoEl.seekable;
-          if (seekable && seekable.length > 0) {
-            bgVideoEl.currentTime = seekable.end(seekable.length - 1);
+        const buf = bgVideoEl.buffered;
+        if (buf && buf.length > 0) {
+          // Jump into a range that is already downloaded and ready to decode
+          const bufEnd = buf.end(buf.length - 1);
+          bgVideoEl.currentTime = Math.max(buf.start(0), bufEnd - 2);
+          if (hlsInstance) {
+            hlsInstance.startLoad(-1);
           }
+          bgVideoEl.play()
+            .then(() => { isRecoveringFromStall = false; })
+            .catch(() => { isRecoveringFromStall = false; });
+        } else {
+          // Buffer is completely empty — rebuild HLS cleanly
+          isRecoveringFromStall = false;
+          if (hlsInstance) {
+            hlsInstance.destroy();
+            hlsInstance = null;
+          }
+          videoReady = false;
+          setupHLS();
         }
-        bgVideoEl.play()
-          .then(() => { isRecoveringFromStall = false; })
-          .catch(err => console.warn("Watchdog play() failed:", err));
       }
     } else {
       watchdogFrozenSince = null;
+      isRecoveringFromStall = false;
       watchdogLastTime = ct;
     }
   }, 1000);
@@ -220,22 +225,19 @@ function setupVideoEvents() {
   });
 
   let stalledTimer = null;
-  let waitingTimeout = null;
   let dynamicPauseDebounce = null;
 
   const recoverStall = () => {
-    if (stalledTimer) return;
+    if (stalledTimer || document.hidden) return;
     isRecoveringFromStall = true;
     stalledTimer = setTimeout(() => {
       stalledTimer = null;
-      if (!bgVideoEl || bgVideoEl.ended) {
+      if (!bgVideoEl || bgVideoEl.ended || document.hidden) {
         isRecoveringFromStall = false;
         return;
       }
       console.warn("Video stall recovery triggered");
       if (hlsInstance) {
-        const livePos = hlsInstance.liveSyncPosition;
-        if (livePos != null && isFinite(livePos)) bgVideoEl.currentTime = livePos;
         hlsInstance.startLoad(-1);
       }
       bgVideoEl.play()
@@ -244,7 +246,7 @@ function setupVideoEvents() {
           console.warn("Stall recovery play() failed:", err);
           isRecoveringFromStall = false;
         });
-    }, 3000);
+    }, 2500);
   };
 
   bgVideoEl.addEventListener("stalled", () => {
@@ -255,49 +257,29 @@ function setupVideoEvents() {
   bgVideoEl.addEventListener("waiting", () => {
     console.warn("Video event: waiting — paused=" + bgVideoEl.paused + " ended=" + bgVideoEl.ended + " t=" + bgVideoEl.currentTime.toFixed(2));
     isRecoveringFromStall = true;
-
-    if (!waitingTimeout) {
-      waitingTimeout = setTimeout(() => {
-        if (!bgVideoEl || bgVideoEl.paused || bgVideoEl.ended) return;
-        console.warn("Watchdog: Stuck on native waiting event for 3s — forcing live jump");
-
-        if (hlsInstance) {
-          hlsInstance.stopLoad();
-          hlsInstance.startLoad(-1);
-          const livePos = hlsInstance.liveSyncPosition;
-          if (livePos != null && isFinite(livePos)) {
-            bgVideoEl.currentTime = Math.max(0, livePos - 10);
-          }
-        }
-
-        bgVideoEl.play()
-          .then(() => {
-            isRecoveringFromStall = false;
-            continuousStallCount = 0;
-            if (waitingTimeout) { clearTimeout(waitingTimeout); waitingTimeout = null; }
-          })
-          .catch(err => console.warn("Waiting timeout recovery play failed:", err));
-      }, 3000);
-    }
   });
 
   bgVideoEl.addEventListener("playing", () => {
     isRecoveringFromStall = false;
-    continuousStallCount = 0;
-    if (stalledTimer) { clearTimeout(stalledTimer); stalledTimer = null; }
-    if (waitingTimeout) { clearTimeout(waitingTimeout); waitingTimeout = null; }
-    if (dynamicPauseDebounce) { clearTimeout(dynamicPauseDebounce); dynamicPauseDebounce = null; }
+    watchdogFrozenSince = null;
+    if (stalledTimer) {
+      clearTimeout(stalledTimer);
+      stalledTimer = null;
+    }
+    if (dynamicPauseDebounce) {
+      clearTimeout(dynamicPauseDebounce);
+      dynamicPauseDebounce = null;
+    }
   });
 
   bgVideoEl.addEventListener("pause", () => {
+    if (document.hidden || bgVideoEl.ended || isRecoveringFromStall) return;
+
     console.warn("Video event: pause intercepted — ended=" + bgVideoEl.ended + " t=" + bgVideoEl.currentTime.toFixed(2));
-
-    if (bgVideoEl.ended || isRecoveringFromStall) return;
-
     if (!dynamicPauseDebounce) {
       dynamicPauseDebounce = setTimeout(() => {
         dynamicPauseDebounce = null;
-        if (!bgVideoEl || !bgVideoEl.paused) return;
+        if (!bgVideoEl || !bgVideoEl.paused || document.hidden) return;
         console.log("Watchdog: Resolving unintended layout background pause — forcing play");
         bgVideoEl.play().catch(err => console.warn("Watchdog dynamic pause override failed:", err));
       }, 150);
@@ -348,6 +330,11 @@ function setupHLS() {
             hlsInstance.recoverMediaError();
             break;
           default:
+            if (hlsInstance) {
+              hlsInstance.destroy();
+              hlsInstance = null;
+            }
+            videoReady = false;
             setupHLS();
             break;
         }
