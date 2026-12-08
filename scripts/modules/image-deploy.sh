@@ -204,23 +204,46 @@ import_all_images() {
 # -----------------------------
 cleanup_old_images() {
   local base="$1" days="$2" keep_image="$3"
-  local now epoch_cutoff in_use_tmp
+  local in_use_tmp keep_latest
 
-  now="$(date -u +%s)"
-  epoch_cutoff=$(( now - days*24*3600 ))
-
+  keep_latest="${base}:latest"
   in_use_tmp="$(mktemp)"
   kubectl get pods -A -o jsonpath='{range .items[*].spec.containers[*]}{.image}{"\n"}{end}' \
     | sort -u > "$in_use_tmp" || true
 
   _in_use() { grep -Fxq "$1" "$in_use_tmp"; }
 
+  # 1. Prune local x86 Docker images
   for ref in $(docker images --format '{{.Repository}}:{{.Tag}}'); do
-    [[ "$ref" == ${base}:* ]] \
-      && [[ "$ref" != "$keep_image" ]] \
-      && ! _in_use "$ref" \
-      && docker image rm "$ref" >/dev/null 2>&1 || true
+    if [[ "$ref" == "${base}:"* && "$ref" != "$keep_image" && "$ref" != "$keep_latest" ]] && ! _in_use "$ref"; then
+      docker image rm "$ref" >/dev/null 2>&1 || true
+    fi
   done
+
+  # 2. Prune local x86 containerd (k8s.io) images
+  for ref in $(sudo ctr -n k8s.io images ls -q | grep -E "^(docker\.io/)?${base}:"); do
+    local short_ref="${ref#docker.io/}"
+    if [[ "$short_ref" != "$keep_image" && "$short_ref" != "$keep_latest" ]] && ! _in_use "$short_ref"; then
+      sudo ctr -n k8s.io images rm "$ref" >/dev/null 2>&1 || true
+    fi
+  done
+
+  # 3. Prune remote ARM (awr-ffmpeg) Docker & containerd images when cleaning BG_IMAGE_NAME_BASE
+  if [[ "$base" == "${BG_IMAGE_NAME_BASE}" ]]; then
+    ssh "${ARM_NODE}" "
+      for ref in \$(docker images --format '{{.Repository}}:{{.Tag}}'); do
+        if [[ \"\$ref\" == '${base}:'* && \"\$ref\" != '${keep_image}' && \"\$ref\" != '${keep_latest}' ]]; then
+          docker image rm \"\$ref\" >/dev/null 2>&1 || true
+        fi
+      done
+      for ref in \$(sudo ctr -n k8s.io images ls -q | grep -E '^(docker\\.io/)?${base}:'); do
+        short_ref=\"\${ref#docker.io/}\"
+        if [[ \"\$short_ref\" != '${keep_image}' && \"\$short_ref\" != '${keep_latest}' ]]; then
+          sudo ctr -n k8s.io images rm \"\$ref\" >/dev/null 2>&1 || true
+        fi
+      done
+    " >/dev/null 2>&1 || true
+  fi
 
   rm -f "$in_use_tmp"
 }
