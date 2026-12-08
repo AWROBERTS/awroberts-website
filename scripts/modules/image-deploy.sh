@@ -298,20 +298,6 @@ ensure_metrics_server() {
 ensure_traefik_helm() {
   echo "🔧 Ensuring Traefik controller is installed via Helm..."
 
-  # Remove experimental-only CRDs and safe-upgrades policy if previously installed
-  kubectl delete validatingadmissionpolicy,validatingadmissionpolicybinding \
-    safe-upgrades.gateway.networking.k8s.io \
-    --ignore-not-found >/dev/null 2>&1 || true
-
-  kubectl delete crd \
-    listenersets.gateway.networking.k8s.io \
-    tcproutes.gateway.networking.k8s.io \
-    tlsroutes.gateway.networking.k8s.io \
-    udproutes.gateway.networking.k8s.io \
-    xbackendtrafficpolicies.gateway.networking.x-k8s.io \
-    xmeshes.gateway.networking.x-k8s.io \
-    --ignore-not-found >/dev/null 2>&1 || true
-
   local gh_host="github.com"
   local gw_path="/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml"
   local gw_crd_url="https://${gh_host}${gw_path}"
@@ -336,12 +322,18 @@ ensure_traefik_helm() {
   helm upgrade --install traefik traefik/traefik \
     --namespace traefik \
     --create-namespace \
+    --hide-notes \
     -f "${PROJECT_ROOT}/traefik/traefik-values.yaml"
 
-  kubectl apply -f "${PROJECT_ROOT}/traefik/traefik-gateway-rbac.yaml"
+  local rbac_out
+  rbac_out="$(kubectl apply -f "${PROJECT_ROOT}/traefik/traefik-gateway-rbac.yaml")"
+  echo "${rbac_out}"
 
-  kubectl rollout restart deploy/traefik -n traefik
-  kubectl rollout status deploy/traefik -n traefik --timeout=120s
+  if echo "${rbac_out}" | grep -qv ' unchanged$'; then
+    kubectl rollout restart deploy/traefik -n traefik
+  fi
+
+  kubectl rollout status deploy/traefik -n traefik --timeout=180s
 
   echo "✅ Traefik installed or updated."
 }
