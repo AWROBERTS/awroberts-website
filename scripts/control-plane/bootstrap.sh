@@ -45,7 +45,9 @@ bootstrap_control_plane() {
 
   if [[ -f /etc/kubernetes/admin.conf ]]; then
     echo "Cluster already bootstrapped. Skipping node/cluster setup steps."
+    upgrade_kube_tools control-plane
   else
+
     echo "=== [2] Node preflight ==="
     prepare_node
 
