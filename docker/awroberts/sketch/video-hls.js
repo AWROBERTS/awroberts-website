@@ -70,15 +70,19 @@ export function initVideoSystem() {
       let latestRenderedTimestamp = 0;
 
       function fetchNextMobileFrame() {
+        const fetchStart = performance.now();
         const requestTimestamp = Date.now();
         const cacheBustUrl = POSTER_URL + '?v=' + requestTimestamp;
 
         awrWeb.loadImage(
           cacheBustUrl,
           (freshPoster) => {
+            const elapsed = performance.now() - fetchStart;
+            const nextDelay = Math.max(50, 500 - elapsed);
+
             if (requestTimestamp < latestRenderedTimestamp) {
               console.warn("Discarding out-of-order network frame to prevent time-travel glitch");
-              setTimeout(fetchNextMobileFrame, 500);
+              setTimeout(fetchNextMobileFrame, nextDelay);
               return;
             }
 
@@ -88,7 +92,7 @@ export function initVideoSystem() {
               renderModule.stageNextMobileFrame(freshPoster);
             }
 
-            setTimeout(fetchNextMobileFrame, 500);
+            setTimeout(fetchNextMobileFrame, nextDelay);
           },
           (err) => {
             console.warn("Mobile packet fetch slip, retrying...", err);
