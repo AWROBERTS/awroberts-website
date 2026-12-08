@@ -45,13 +45,16 @@ install_kube_tools() {
   # Ensure keyring directory exists
   sudo_if_needed mkdir -p /etc/apt/keyrings
 
+  local k8s_host="pkgs.k8s.io"
+  local k8s_repo_path="/core:/stable:/v1.36/deb"
+
   # Import Kubernetes repo key (non-interactive, SSH-safe)
-  curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key \
+  curl -fsSL "https://${k8s_host}${k8s_repo_path}/Release.key" \
     | sudo gpg --batch --yes --dearmor \
     | sudo tee /etc/apt/keyrings/kubernetes-apt-keyring.gpg >/dev/null
 
   # Add Kubernetes apt repository
-  echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.36/deb/ /" \
+  echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://${k8s_host}${k8s_repo_path}/ /" \
     | sudo tee /etc/apt/sources.list.d/kubernetes.list
 
   # Update once more only because we added a new repo
@@ -120,6 +123,51 @@ setup_kube_tools() {
   configure_kubelet
   # NOTE: validate_kubelet_runtime and configure_kubeconfig
   # should be called AFTER kubeadm init in cluster-bootstrap.sh
+}
+
+# ----------------------------------------------------------------------------
+# Upgrade Kubernetes patch version (idempotent, v1.36.x)
+# Usage: upgrade_kube_tools control-plane | worker
+# ----------------------------------------------------------------------------
+upgrade_kube_tools() {
+  local role="${1:-worker}"
+  echo "=== Checking for Kubernetes patch updates (${role}) ==="
+
+  sudo_if_needed apt-get update -qq
+
+  local current_ver candidate_pkg candidate_ver
+  current_ver="$(kubeadm version -o short 2>/dev/null | sed 's/^v//')"
+  candidate_pkg="$(apt-cache madison kubeadm | awk '{print $3}' | grep '^1\.36\.' | head -n 1)"
+  candidate_ver="${candidate_pkg%%-*}"
+
+  if [[ -z "${candidate_pkg}" || -z "${current_ver}" ]]; then
+    echo "   Unable to determine kubeadm version; skipping upgrade check."
+    return 0
+  fi
+
+  if [[ "${current_ver}" == "${candidate_ver}" ]]; then
+    echo "   Kubernetes already at latest 1.36 patch (v${current_ver})."
+    return 0
+  fi
+
+  echo "⬆️  Upgrading Kubernetes (${role}) from v${current_ver} to v${candidate_ver} (${candidate_pkg})..."
+  sudo_if_needed apt-mark unhold kubeadm kubelet kubectl >/dev/null 2>&1 || true
+  sudo_if_needed DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "kubeadm=${candidate_pkg}"
+
+  if [[ "${role}" == "control-plane" ]]; then
+    sudo_if_needed kubeadm upgrade apply "v${candidate_ver}" -y
+  else
+    sudo_if_needed kubeadm upgrade node
+  fi
+
+  sudo_if_needed DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+    "kubelet=${candidate_pkg}" \
+    "kubectl=${candidate_pkg}"
+  sudo_if_needed apt-mark hold kubeadm kubelet kubectl >/dev/null 2>&1 || true
+
+  sudo_if_needed systemctl daemon-reload
+  sudo_if_needed systemctl restart kubelet
+  echo "✅ Kubernetes (${role}) upgraded to v${candidate_ver}."
 }
 
 # ----------------------------------------------------------------------------

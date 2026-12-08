@@ -69,6 +69,7 @@ main() {
   if [[ -f /etc/kubernetes/kubelet.conf ]]; then
     echo "Worker already joined. Ensuring containerd and kubelet are enabled and running..."
     load_env_file
+    upgrade_kube_tools worker
     sudo_if_needed systemctl enable --now containerd kubelet
     return 0
   fi
