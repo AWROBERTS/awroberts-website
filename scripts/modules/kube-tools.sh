@@ -152,7 +152,7 @@ upgrade_kube_tools() {
 
   echo "⬆️  Upgrading Kubernetes (${role}) from v${current_ver} to v${candidate_ver} (${candidate_pkg})..."
   sudo_if_needed apt-mark unhold kubeadm kubelet kubectl >/dev/null 2>&1 || true
-  sudo_if_needed DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "kubeadm=${candidate_pkg}"
+  sudo_if_needed env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-change-held-packages "kubeadm=${candidate_pkg}"
 
   if [[ "${role}" == "control-plane" ]]; then
     sudo_if_needed kubeadm upgrade apply "v${candidate_ver}" -y
@@ -160,7 +160,7 @@ upgrade_kube_tools() {
     sudo_if_needed kubeadm upgrade node
   fi
 
-  sudo_if_needed DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+  sudo_if_needed env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-change-held-packages \
     "kubelet=${candidate_pkg}" \
     "kubectl=${candidate_pkg}"
   sudo_if_needed apt-mark hold kubeadm kubelet kubectl >/dev/null 2>&1 || true
