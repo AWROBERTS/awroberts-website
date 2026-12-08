@@ -7,7 +7,7 @@ import {
   getVideoFadeAlpha
 } from './video-render.js';
 
-import { isMobileDevice } from './utils.js';
+import { isMobileDevice, getOverlayPixelDensity } from './utils.js';
 
 // -----------------------------
 // INTERNAL P5 INSTANCE
@@ -50,23 +50,25 @@ function lineHash(y, seed) {
 
 // Sample video RGB at a given column and row from a Uint8ClampedArray column buffer
 function colRGB(colData, colHeight, y) {
-  if (!colData || colHeight === 0) return [0, 0, 0];
+  if (!colData || colHeight === 0) return;
   const vidY = Math.min(Math.max(Math.floor(y), 0), colHeight - 1);
   const idx  = vidY * 4;
   return [colData[idx], colData[idx + 1], colData[idx + 2]];
 }
 
-// Build a 1×LINE_SPACING tile canvas: first row lit (white), rest transparent.
+// Build a 1×(LINE_SPACING*dpr) tile canvas: first rows lit (white), rest transparent.
 // Used as a repeating CanvasPattern so the scanline mask is a single fillRect per frame.
-function buildScanPattern(ctx) {
+function buildScanPattern(ctx, dpr = 1) {
+  const spacing = Math.max(2, Math.round(LINE_SPACING * dpr));
+  const lit     = Math.max(1, Math.round(LINE_LIT * dpr));
   const tile    = document.createElement('canvas');
   tile.width    = 1;
-  tile.height   = LINE_SPACING;
+  tile.height   = spacing;
   const tCtx    = tile.getContext('2d');
-  tCtx.clearRect(0, 0, 1, LINE_SPACING);
+  tCtx.clearRect(0, 0, 1, spacing);
   tCtx.fillStyle = 'rgba(255,255,255,1)';
-  tCtx.fillRect(0, 0, 1, LINE_LIT); // first LINE_LIT rows = lit strip
-  // rows LINE_LIT…(LINE_SPACING-1) remain transparent = dark gap
+  tCtx.fillRect(0, 0, 1, lit); // first lit rows = lit strip
+  // rows lit…(spacing-1) remain transparent = dark gap
   return ctx.createPattern(tile, 'repeat');
 }
 
@@ -74,16 +76,18 @@ function buildScanPattern(ctx) {
 // INIT
 // -----------------------------
 export function initScanLines() {
+  const dpr = getOverlayPixelDensity();
+
   scanLayer = awrScanLines.createGraphics(awrScanLines.windowWidth, awrScanLines.windowHeight);
-  scanLayer.pixelDensity(1);
+  scanLayer.pixelDensity(dpr);
   scanLayer.clear();
 
   // Intermediate layer: video is drawn here and masked to scan strips before compositing
   videoClipLayer = awrScanLines.createGraphics(awrScanLines.windowWidth, awrScanLines.windowHeight);
-  videoClipLayer.pixelDensity(1);
+  videoClipLayer.pixelDensity(dpr);
   videoClipLayer.clear();
 
-  scanPattern = buildScanPattern(videoClipLayer.drawingContext);
+  scanPattern = buildScanPattern(videoClipLayer.drawingContext, dpr);
 
   intensityT  = 0;
   styleBlendT = Math.random() * Math.PI * 2;
@@ -155,6 +159,7 @@ export function drawScanLines() {
 
   const videoCanvas = getVideoLayerCanvas();
   const fadeAlpha   = getVideoFadeAlpha(); // 0–1
+  const dpr         = getOverlayPixelDensity();
 
   if (videoCanvas && fadeAlpha > 0) {
     const clipCtx = videoClipLayer.drawingContext;
@@ -170,13 +175,13 @@ export function drawScanLines() {
     // 2. Punch out the gap rows using the scrolling tile pattern.
     //    destination-in keeps only pixels where the pattern is opaque (lit rows).
     //    rollOffset shifts the pattern each frame, creating the scrolling motion.
-    scanPattern.setTransform(new DOMMatrix().translateSelf(0, rollOffset));
+    scanPattern.setTransform(new DOMMatrix().translateSelf(0, rollOffset * dpr));
     clipCtx.globalCompositeOperation = 'destination-in';
     clipCtx.fillStyle = scanPattern;
     clipCtx.fillRect(0, 0, w, h);
     clipCtx.globalCompositeOperation = 'source-over';
 
-    // 3. Composite the masked video onto the main canvas (poster shows through transparent gaps)
+    // 3. Composite the masked video onto the main canvas
     awrScanLines.image(videoClipLayer, 0, 0);
   }
 
@@ -189,10 +194,13 @@ export function drawScanLines() {
 // -----------------------------
 export function handleScanLinesResize() {
   if (!scanLayer) return;
+  const dpr = getOverlayPixelDensity();
   scanLayer.resizeCanvas(awrScanLines.windowWidth, awrScanLines.windowHeight);
+  scanLayer.pixelDensity(dpr);
   if (videoClipLayer) {
     videoClipLayer.resizeCanvas(awrScanLines.windowWidth, awrScanLines.windowHeight);
+    videoClipLayer.pixelDensity(dpr);
     // Recreate pattern after resize in case the context was replaced
-    scanPattern = buildScanPattern(videoClipLayer.drawingContext);
+    scanPattern = buildScanPattern(videoClipLayer.drawingContext, dpr);
   }
 }
