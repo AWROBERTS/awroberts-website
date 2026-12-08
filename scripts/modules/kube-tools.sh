@@ -135,6 +135,13 @@ upgrade_kube_tools() {
 
   # Remove any stale manual binaries in /usr/local/bin that shadow /usr/bin/kube*
   sudo_if_needed rm -f /usr/local/bin/kubeadm /usr/local/bin/kubelet /usr/local/bin/kubectl
+
+  # Remove any stale /etc/systemd/system/kubelet* overrides pointing to /usr/local/bin/kubelet
+  if grep -rnq "/usr/local/bin/kubelet" /etc/systemd/system/kubelet* 2>/dev/null; then
+    sudo_if_needed rm -rf /etc/systemd/system/kubelet.service /etc/systemd/system/kubelet.service.d
+    sudo_if_needed systemctl daemon-reload
+  fi
+
   hash -r
 
   sudo_if_needed apt-get update -qq
