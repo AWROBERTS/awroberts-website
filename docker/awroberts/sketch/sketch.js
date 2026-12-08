@@ -7,10 +7,8 @@ import {
 } from './video-hls.js';
 
 import {
-  drawBackgroundFallback,
-  getVideoFadeAlpha
+  drawVideo
 } from './video-render.js';
-
 
 import {
   preloadUIAssets,
@@ -76,19 +74,13 @@ const sketch = (awrWeb) => {
     });
   };
 
-    awrWeb.draw = () => {
-    awrWeb.push();
-    awrWeb.drawingContext.globalCompositeOperation = 'destination-out';
-    awrWeb.background(0, 0, 0, 25);
-    awrWeb.pop();
+  awrWeb.draw = () => {
+    awrWeb.clear();
 
-    const fadeAlpha = getVideoFadeAlpha();
-    if (fadeAlpha < 1) {
-      awrWeb.push();
-      awrWeb.drawingContext.globalAlpha = 1 - fadeAlpha;
-      drawBackgroundFallback();
-      awrWeb.pop();
-    }
+    // Draws the static poster while buffering, sine-crossfades to full 4K video,
+    // and renders the mobile cross-dissolve loop on mobile devices.
+    drawVideo();
+
     updateScanLines();
     drawScanLines();
     drawUI();
@@ -107,6 +99,7 @@ const sketch = (awrWeb) => {
   };
 
   awrWeb.windowResized = () => {
+    awrWeb.pixelDensity(getOverlayPixelDensity());
     awrWeb.resizeCanvas(awrWeb.windowWidth, awrWeb.windowHeight);
     handleResize();
     handleScanLinesResize();
