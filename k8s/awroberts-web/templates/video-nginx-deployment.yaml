@@ -79,5 +79,5 @@ spec:
         # Connects onto the shared RAM stream subfolder tracking block.
         - name: hls-output-hls
           hostPath:
-            path: {{ .Values.backgroundVideo.hls.outputDir }}
+            path: {{ .Values.backgroundVideo.nginx.volume.shmStreamPath }}
             type: DirectoryOrCreate
