@@ -174,12 +174,19 @@ export function sampleVideoColor(x, y) {
 let currentMobileImg = null;
 let nextMobileImg = null;
 let blendStartMillis = null;
-const BLEND_DURATION = 500;
+
+let currentMobileImg = null;
+let nextMobileImg = null;
+let blendStartMillis = null;
+const BLEND_DURATION = 520;
 
 export function stageNextMobileFrame(freshImage) {
   if (!currentMobileImg) {
     currentMobileImg = freshImage;
     return;
+  }
+  if (nextMobileImg) {
+    currentMobileImg = nextMobileImg;
   }
   nextMobileImg = freshImage;
   blendStartMillis = awrWeb.millis();
