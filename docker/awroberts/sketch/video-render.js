@@ -174,7 +174,7 @@ export function sampleVideoColor(x, y) {
 let currentMobileImg = null;
 let nextMobileImg = null;
 let blendStartMillis = null;
-const BLEND_DURATION = 2000;
+const BLEND_DURATION = 500;
 
 export function stageNextMobileFrame(freshImage) {
   if (!currentMobileImg) {
