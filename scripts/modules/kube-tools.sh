@@ -133,11 +133,15 @@ upgrade_kube_tools() {
   local role="${1:-worker}"
   echo "=== Checking for Kubernetes patch updates (${role}) ==="
 
+  # Remove any stale manual binaries in /usr/local/bin that shadow /usr/bin/kube*
+  sudo_if_needed rm -f /usr/local/bin/kubeadm /usr/local/bin/kubelet /usr/local/bin/kubectl
+  hash -r
+
   sudo_if_needed apt-get update -qq
 
   local current_ver candidate_pkg candidate_ver
-  current_ver="$(/usr/bin/kubeadm version -o short 2>/dev/null | sed 's/^v//')"
-  candidate_pkg="$(apt-cache madison kubeadm | awk '{print $3}' | grep '^1\.36\.' | head -n 1)"
+  current_ver="$(/usr/bin/kubeadm version -o short 2>/dev/null | sed 's/^v//' || true)"
+  candidate_pkg="$(apt-cache madison kubeadm | awk '{print $3}' | grep '^1\.36\.' | head -n 1 || true)"
   candidate_ver="${candidate_pkg%%-*}"
 
   if [[ -z "${candidate_pkg}" || -z "${current_ver}" ]]; then
@@ -145,15 +149,10 @@ upgrade_kube_tools() {
     return 0
   fi
 
-  # Remove any stale manual binaries in /usr/local/bin that shadow /usr/bin/kube*
-  sudo_if_needed rm -f /usr/local/bin/kubeadm /usr/local/bin/kubelet /usr/local/bin/kubectl
-  hash -r
-
-  # Also check if the cluster control-plane version is still behind candidate_ver
   local cluster_ver=""
   if [[ "${role}" == "control-plane" ]]; then
-    cluster_ver="$(kubectl --kubeconfig=/etc/kubernetes/admin.conf version -o json 2>/dev/null \
-    | sed -n 's/.*"gitVersion": *"v\([^"]*\)".*/\1/p' | tail -n 1)"
+    cluster_ver="$(sudo_if_needed kubectl --kubeconfig=/etc/kubernetes/admin.conf version -o json 2>/dev/null \
+      | sed -n 's/.*"gitVersion": *"v\([^"]*\)".*/\1/p' | tail -n 1 || true)"
   fi
 
   if [[ "${current_ver}" == "${candidate_ver}" && ( "${role}" != "control-plane" || "${cluster_ver}" == "${candidate_ver}" ) ]]; then
