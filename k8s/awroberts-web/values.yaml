@@ -50,6 +50,7 @@ nginx:
   workerConnections: 1024
   keepaliveTimeout: 65
   listenPort: 80
+  terminationGracePeriodSeconds: 5
   serverName: "_"
   root: /usr/share/nginx/html
   index: index.html
