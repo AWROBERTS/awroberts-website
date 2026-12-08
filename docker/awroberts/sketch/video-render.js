@@ -14,7 +14,7 @@
   };
 })();
 
-import { bgVideoEl, videoReady, bgPosterImg, awrWeb } from './video-hls.js';
+import { bgVideoEl, videoReady, bgPosterImg, awrWeb, isMobile } from './video-hls.js';
 
 // ----------------------------------------------------
 // RENDER ENGINE ARCHITECTURE STATE
@@ -50,6 +50,12 @@ export function initRenderLayers(p5Instance) {
   videoLayerCtx = videoLayer.drawingContext;
 }
 
+export function resetVideoFade() {
+  videoFadeStart = null;
+  lastVideoTime = -1;
+  hasVideoFrame = false;
+}
+
 // ----------------------------------------------------
 // GETTERS & ACCELERATORS
 // ----------------------------------------------------
@@ -60,7 +66,8 @@ export function getVideoLayerCanvas() {
 export function getVideoFadeAlpha() {
   if (!hasVideoFrame || videoFadeStart === null) return 0;
   const t = (awrWeb.millis() - videoFadeStart) / videoFadeDuration;
-  return Math.min(Math.max(t, 0), 1);
+  const clamped = Math.min(Math.max(t, 0), 1);
+  return (1 - Math.cos(clamped * Math.PI)) / 2;
 }
 
 // ----------------------------------------------------
@@ -68,6 +75,7 @@ export function getVideoFadeAlpha() {
 // ----------------------------------------------------
 export function updateVideoFrame() {
   if (!bgVideoEl || !videoReady || !videoSourceReady || !videoLayerReady) return false;
+  if (bgVideoEl.readyState < 2 || bgVideoEl.paused || bgVideoEl.currentTime <= 0) return hasVideoFrame;
   if (!bgVideoEl.videoWidth || !bgVideoEl.videoHeight) return false;
 
   const currentTime = bgVideoEl.currentTime;
@@ -255,19 +263,29 @@ export function drawBackgroundFallback() {
 }
 
 export function drawVideo() {
-  drawBackgroundFallback();
-
-  if (typeof isMobile !== 'undefined' && isMobile) return;
-  if (!videoReady || !videoLayerReady) return;
-
-  const frameAvailable = updateVideoFrame();
-  if (!frameAvailable || !hasVideoFrame) return;
-
-  let alpha = 255;
-  if (videoFadeStart !== null) {
-    const t = (awrWeb.millis() - videoFadeStart) / videoFadeDuration;
-    alpha = awrWeb.constrain(t * 255, 0, 255);
+  if (typeof isMobile !== 'undefined' && isMobile) {
+    drawBackgroundFallback();
+    return;
   }
+
+  let frameAvailable = false;
+  if (videoReady && videoLayerReady) {
+    frameAvailable = updateVideoFrame();
+  }
+
+  let alpha = 0;
+  if (frameAvailable && hasVideoFrame && videoFadeStart !== null) {
+    const rawT = awrWeb.constrain((awrWeb.millis() - videoFadeStart) / videoFadeDuration, 0, 1);
+    const easedT = (1 - Math.cos(rawT * Math.PI)) / 2;
+    alpha = easedT * 255;
+  }
+
+  // Only draw the static poster while the video is still buffering or mid-crossfade
+  if (alpha < 255) {
+    drawBackgroundFallback();
+  }
+
+  if (!frameAvailable || !hasVideoFrame || alpha <= 0) return;
 
   awrWeb.push();
   awrWeb.drawingContext.globalAlpha = alpha / 255;

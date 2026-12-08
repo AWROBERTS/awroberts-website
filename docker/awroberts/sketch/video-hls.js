@@ -1,5 +1,5 @@
 // video-hls.js
-import { initRenderLayers } from './video-render.js';
+import { initRenderLayers, resetVideoFade } from './video-render.js';
 
 // -----------------------------
 // INTERNAL P5 INSTANCE
@@ -311,6 +311,7 @@ function setupVideoEvents() {
 function setupHLS() {
   if (HlsGlobal && HlsGlobal.isSupported()) {
     console.log("Using Desktop HLS.js engine wrapper");
+    resetVideoFade();
 
     const hlsConfig = {
       enableWorker: true,
