@@ -338,10 +338,15 @@ ensure_traefik_helm() {
     --create-namespace \
     -f "${PROJECT_ROOT}/traefik/traefik-values.yaml"
 
-  kubectl apply -f "${PROJECT_ROOT}/traefik/traefik-gateway-rbac.yaml"
+  local rbac_out
+  rbac_out="$(kubectl apply -f "${PROJECT_ROOT}/traefik/traefik-gateway-rbac.yaml")"
+  echo "${rbac_out}"
 
-  kubectl rollout restart deploy/traefik -n traefik
-  kubectl rollout status deploy/traefik -n traefik --timeout=120s
+  if echo "${rbac_out}" | grep -qv ' unchanged$'; then
+    kubectl rollout restart deploy/traefik -n traefik
+  fi
+
+  kubectl rollout status deploy/traefik -n traefik --timeout=180s
 
   echo "✅ Traefik installed or updated."
 }
