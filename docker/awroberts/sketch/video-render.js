@@ -175,9 +175,6 @@ let currentMobileImg = null;
 let nextMobileImg = null;
 let blendStartMillis = null;
 
-let currentMobileImg = null;
-let nextMobileImg = null;
-let blendStartMillis = null;
 const BLEND_DURATION = 520;
 
 export function stageNextMobileFrame(freshImage) {
