@@ -174,8 +174,6 @@ export function drawScanLines() {
     clipCtx.globalAlpha = 1;
 
     // 2. Punch out the gap rows using the scrolling tile pattern.
-    //    destination-in keeps only pixels where the pattern is opaque (lit rows).
-    //    rollOffset shifts the pattern each frame, creating the scrolling motion.
     scanPattern.setTransform(new DOMMatrix().translateSelf(0, rollOffset * dpr));
     clipCtx.globalCompositeOperation = 'destination-in';
     clipCtx.fillStyle = scanPattern;
@@ -183,6 +181,24 @@ export function drawScanLines() {
     clipCtx.globalCompositeOperation = 'source-over';
 
     // 3. Composite the masked video onto the main canvas
+    awrScanLines.image(videoClipLayer, 0, 0);
+  } else if (isMobileDevice()) {
+    // Mobile CRT scanline overlay (darkened gap rows scrolling over the cross-dissolving frames)
+    const clipCtx = videoClipLayer.drawingContext;
+    const w = clipCtx.canvas.width;
+    const h = clipCtx.canvas.height;
+
+    clipCtx.clearRect(0, 0, w, h);
+    clipCtx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    clipCtx.fillRect(0, 0, w, h);
+
+    // Punch out the lit rows so only the dark scanline gaps remain
+    scanPattern.setTransform(new DOMMatrix().translateSelf(0, rollOffset * dpr));
+    clipCtx.globalCompositeOperation = 'destination-out';
+    clipCtx.fillStyle = scanPattern;
+    clipCtx.fillRect(0, 0, w, h);
+    clipCtx.globalCompositeOperation = 'source-over';
+
     awrScanLines.image(videoClipLayer, 0, 0);
   }
 
