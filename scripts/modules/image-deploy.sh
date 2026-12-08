@@ -252,6 +252,7 @@ cleanup_old_images() {
 # ENSURE METRICS SERVER
 # -----------------------------
 ensure_metrics_server() {
+  hash -r
   echo "📦 Ensuring metrics-server is installed..."
 
   if ! kubectl -n kube-system get deployment metrics-server >/dev/null 2>&1; then
@@ -299,15 +300,23 @@ ensure_metrics_server() {
   echo "   ${p2}"
   echo "   ${p3}"
 
-  if [[ "${p1}" != *"(no change)"* || "${p2}" != *"(no change)"* || "${p3}" != *"(no change)"* ]]; then
-    echo "🔄 Restarting metrics-server to apply updated bare-metal config..."
-    kubectl delete pod -n kube-system -l k8s-app=metrics-server
+  if [[ "${p1}" != *"no change"* ]] || [[ "${p2}" != *"no change"* ]] || [[ "${p3}" != *"no change"* ]]; then
+    echo "🔄 Restarting metrics-server after patch..."
+    kubectl rollout restart deployment metrics-server -n kube-system
     kubectl rollout status deployment metrics-server -n kube-system --timeout=60s
   else
     echo "   metrics-server already configured; skipping pod restart."
   fi
 
+  local tries=0
   until kubectl get --raw /apis/metrics.k8s.io/v1beta1 >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    if (( tries > 30 )); then
+      echo "   Restarting metrics-server pod after waiting 60s..."
+      kubectl delete pod -n kube-system -l k8s-app=metrics-server >/dev/null 2>&1 || true
+      kubectl rollout status deployment metrics-server -n kube-system --timeout=60s
+      break
+    fi
     echo "   Metrics API not ready yet..."
     sleep 2
   done
