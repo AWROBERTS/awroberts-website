@@ -90,6 +90,13 @@ build_image_arm() {
   echo "🔨 [ARM] Building ${IMAGE}"
   echo "   → Context (streamed): ${CONTEXT}"
 
+  ssh "${ARM_NODE}" "
+    if ! docker buildx version >/dev/null 2>&1; then
+      echo '📦 Installing docker-buildx on ${ARM_NODE_HOST}...'
+      sudo apt-get update -qq && (sudo apt-get install -y -qq docker-buildx-plugin || sudo apt-get install -y -qq docker-buildx)
+    fi
+  "
+
   tar -C "${CONTEXT}" -cf - . \
     | ssh "${ARM_NODE}" "
         DOCKER_BUILDKIT=1 docker build \
