@@ -119,6 +119,8 @@ export function updateVideoFrame() {
 
     videoLayerCtx.save();
     videoLayerCtx.setTransform(1, 0, 0, 1, 0, 0);
+    videoLayerCtx.imageSmoothingEnabled = true;
+    videoLayerCtx.imageSmoothingQuality = 'high';
     videoLayerCtx.clearRect(0, 0, backingW, backingH);
     videoLayerCtx.drawImage(bgVideoEl, 0, 0, backingW, backingH);
     videoLayerCtx.restore();
