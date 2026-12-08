@@ -136,7 +136,7 @@ upgrade_kube_tools() {
   sudo_if_needed apt-get update -qq
 
   local current_ver candidate_pkg candidate_ver
-  current_ver="$(kubeadm version -o short 2>/dev/null | sed 's/^v//')"
+  current_ver="$(/usr/bin/kubeadm version -o short 2>/dev/null | sed 's/^v//')"
   candidate_pkg="$(apt-cache madison kubeadm | awk '{print $3}' | grep '^1\.36\.' | head -n 1)"
   candidate_ver="${candidate_pkg%%-*}"
 
@@ -145,19 +145,30 @@ upgrade_kube_tools() {
     return 0
   fi
 
-  if [[ "${current_ver}" == "${candidate_ver}" ]]; then
+  # Remove any stale manual binaries in /usr/local/bin that shadow /usr/bin/kube*
+  sudo_if_needed rm -f /usr/local/bin/kubeadm /usr/local/bin/kubelet /usr/local/bin/kubectl
+  hash -r
+
+  # Also check if the cluster control-plane version is still behind candidate_ver
+  local cluster_ver=""
+  if [[ "${role}" == "control-plane" ]]; then
+    cluster_ver="$(kubectl --kubeconfig=/etc/kubernetes/admin.conf version -o json 2>/dev/null \
+    | sed -n 's/.*"gitVersion": *"v\([^"]*\)".*/\1/p' | tail -n 1)"
+  fi
+
+  if [[ "${current_ver}" == "${candidate_ver}" && ( "${role}" != "control-plane" || "${cluster_ver}" == "${candidate_ver}" ) ]]; then
     echo "   Kubernetes already at latest 1.36 patch (v${current_ver})."
     return 0
   fi
 
-  echo "⬆️  Upgrading Kubernetes (${role}) from v${current_ver} to v${candidate_ver} (${candidate_pkg})..."
+  echo "⬆️  Upgrading Kubernetes (${role}) from v${current_ver} (cluster: v${cluster_ver:-n/a}) to v${candidate_ver} (${candidate_pkg})..."
   sudo_if_needed apt-mark unhold kubeadm kubelet kubectl >/dev/null 2>&1 || true
   sudo_if_needed env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-change-held-packages "kubeadm=${candidate_pkg}"
 
   if [[ "${role}" == "control-plane" ]]; then
-    sudo_if_needed kubeadm upgrade apply "v${candidate_ver}" -y
+    sudo_if_needed /usr/bin/kubeadm upgrade apply "v${candidate_ver}" -y
   else
-    sudo_if_needed kubeadm upgrade node
+    sudo_if_needed /usr/bin/kubeadm upgrade node
   fi
 
   sudo_if_needed env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-change-held-packages \
