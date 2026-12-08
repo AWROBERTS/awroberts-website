@@ -93,7 +93,7 @@ build_image_arm() {
   ssh "${ARM_NODE}" "
     if ! docker buildx version >/dev/null 2>&1; then
       echo '📦 Installing docker-buildx on ${ARM_NODE_HOST}...'
-      sudo apt-get update -qq && (sudo apt-get install -y -qq docker-buildx-plugin || sudo apt-get install -y -qq docker-buildx)
+      sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-buildx
     fi
   "
 
