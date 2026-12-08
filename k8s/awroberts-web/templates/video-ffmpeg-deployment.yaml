@@ -48,22 +48,34 @@ spec:
               mkdir -p "$OUTPUT_DIR"
 
               poster_loop() {
+                step=0
                 while true; do
                   latest_segment="$(ls -1t "$OUTPUT_DIR"/"$SEGMENT_PREFIX"*.ts 2>/dev/null | sed -n '2p' || true)"
 
                   if [ -n "$latest_segment" ] && [ -f "$latest_segment" ]; then
+                    case "$step" in
+                      0) offset="0.0" ;;
+                      1) offset="0.5" ;;
+                      2) offset="1.0" ;;
+                      *) offset="1.5" ;;
+                    esac
+
                     ffmpeg -y \
                       -loglevel error \
+                      -ss "$offset" \
                       -i "$latest_segment" \
+                      -compression_level 1 \
                       -frames:v 1 \
                       /tmp/background-poster.png
 
                     if [ -f /tmp/background-poster.png ]; then
                       mv /tmp/background-poster.png "$POSTER_PATH"
                     fi
+
+                    step=$(( (step + 1) % 4 ))
                   fi
 
-                  sleep 2
+                  sleep 0.5
                 done
               }
 
