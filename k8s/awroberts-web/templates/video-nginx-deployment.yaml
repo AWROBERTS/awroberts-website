@@ -24,6 +24,8 @@ spec:
         checksum/nginx-conf: {{ include (print $.Template.BasePath "/video-nginx-config-map.yaml") . | sha256sum }}
 
     spec:
+      terminationGracePeriodSeconds: {{ .Values.nginx.terminationGracePeriodSeconds | default 5 }}
+
       nodeSelector:
         kubernetes.io/arch: arm64
 
@@ -77,7 +79,5 @@ spec:
         # Connects onto the shared RAM stream subfolder tracking block.
         - name: hls-output-hls
           hostPath:
-            path: {{ .Values.backgroundVideo.nginx.volume.shmStreamPath }}
+            path: {{ .Values.backgroundVideo.hls.outputDir }}
             type: DirectoryOrCreate
-
-
