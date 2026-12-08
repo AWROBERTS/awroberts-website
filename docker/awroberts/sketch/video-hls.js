@@ -125,22 +125,26 @@ export function initVideoSystem() {
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible" || !bgVideoEl) return;
-    console.log("Tab visible — resuming live stream");
+    console.log("Tab visible — syncing to live stream");
 
-    if (hlsInstance) {
-      hlsInstance.startLoad(-1);
-    }
+    const livePos = hlsInstance?.liveSyncPosition;
+    const behindLive =
+      livePos != null && isFinite(livePos) && Math.abs(livePos - bgVideoEl.currentTime) > 8;
 
-    // Only seek if currentTime fell behind the live DVR window; otherwise let hls.js catch up smoothly
-    const seekable = bgVideoEl.seekable;
-    if (seekable && seekable.length > 0) {
-      const winStart = seekable.start(0);
-      const winEnd = seekable.end(seekable.length - 1);
-      if (bgVideoEl.currentTime < winStart || bgVideoEl.currentTime > winEnd) {
-        bgVideoEl.currentTime = Math.max(winStart, winEnd - 4);
+    if (!hlsInstance || behindLive || bgVideoEl.readyState < 3) {
+      console.log("Reinitialising HLS at live edge after tab switch");
+      watchdogFrozenSince = null;
+      isRecoveringFromStall = false;
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
       }
+      videoReady = false;
+      setupHLS();
+      return;
     }
 
+    hlsInstance.startLoad(-1);
     if (bgVideoEl.paused) {
       bgVideoEl.play().catch(err => console.warn("play() after visibility:", err));
     }
@@ -174,31 +178,15 @@ export function initVideoSystem() {
       if (watchdogFrozenSince === null) {
         watchdogFrozenSince = Date.now();
       } else if (Date.now() - watchdogFrozenSince > 4000) {
-        console.warn("Video watchdog: frozen for >4s, recovering live playback");
+        console.warn("Video watchdog: frozen for >4s, reinitialising HLS");
         watchdogFrozenSince = null;
-        isRecoveringFromStall = true;
-
-        const buf = bgVideoEl.buffered;
-        if (buf && buf.length > 0) {
-          // Jump into a range that is already downloaded and ready to decode
-          const bufEnd = buf.end(buf.length - 1);
-          bgVideoEl.currentTime = Math.max(buf.start(0), bufEnd - 2);
-          if (hlsInstance) {
-            hlsInstance.startLoad(-1);
-          }
-          bgVideoEl.play()
-            .then(() => { isRecoveringFromStall = false; })
-            .catch(() => { isRecoveringFromStall = false; });
-        } else {
-          // Buffer is completely empty — rebuild HLS cleanly
-          isRecoveringFromStall = false;
-          if (hlsInstance) {
-            hlsInstance.destroy();
-            hlsInstance = null;
-          }
-          videoReady = false;
-          setupHLS();
+        isRecoveringFromStall = false;
+        if (hlsInstance) {
+          hlsInstance.destroy();
+          hlsInstance = null;
         }
+        videoReady = false;
+        setupHLS();
       }
     } else {
       watchdogFrozenSince = null;
@@ -256,7 +244,7 @@ function setupVideoEvents() {
 
   bgVideoEl.addEventListener("waiting", () => {
     console.warn("Video event: waiting — paused=" + bgVideoEl.paused + " ended=" + bgVideoEl.ended + " t=" + bgVideoEl.currentTime.toFixed(2));
-    isRecoveringFromStall = true;
+    recoverStall();
   });
 
   bgVideoEl.addEventListener("playing", () => {

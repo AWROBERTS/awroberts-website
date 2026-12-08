@@ -64,8 +64,10 @@ spec:
                       -loglevel error \
                       -ss "$offset" \
                       -i "$latest_segment" \
-                      -compression_level 1 \
+                      -c:v mjpeg \
+                      -q:v 2 \
                       -frames:v 1 \
+                      -f image2 \
                       /tmp/background-poster.png
 
                     if [ -f /tmp/background-poster.png ]; then
