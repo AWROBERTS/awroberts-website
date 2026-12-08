@@ -45,8 +45,9 @@ securityContext:
 deployment:
   replicas: 1
   terminationGracePeriodSeconds: 10
-  strategy:
-    type: Recreate
+
+updateStrategy:
+  type: Recreate
 
 ports:
   web:
