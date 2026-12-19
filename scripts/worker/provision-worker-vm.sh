@@ -149,10 +149,26 @@ autoinstall:
     - curl
     - vim
     - docker.io
+    - ethtool
 
   late-commands:
     - curtin in-target --target=/target -- sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="efi=novariables console=hvc0"/' /etc/default/grub
     - curtin in-target --target=/target -- update-grub
+    - |
+      cat <<'UNIT' > /target/etc/systemd/system/disable-virtio-offload.service
+      [Unit]
+      Description=Disable virtio_net offloads to prevent macOS VZNAT kernel panic
+      After=sys-subsystem-net-devices-enp0s1.device
+      Before=network-pre.target
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/sbin/ethtool -K enp0s1 tx off rx off tso off gso off gro off
+
+      [Install]
+      WantedBy=multi-user.target
+      UNIT
+    - curtin in-target --target=/target -- systemctl enable disable-virtio-offload.service
     - curtin in-target --target=/target -- usermod -aG docker $VM_USER
     - "echo '$VM_USER ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/$VM_USER"
     - chmod 440 /target/etc/sudoers.d/$VM_USER
