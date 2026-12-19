@@ -169,6 +169,24 @@ autoinstall:
       WantedBy=multi-user.target
       UNIT
     - curtin in-target --target=/target -- systemctl enable disable-virtio-offload.service
+    - mkdir -p /target/var/www/html/awroberts/awroberts-media
+    - "echo 'LABEL=hls /var/www/html/awroberts/awroberts-media ext4 defaults,nofail 0 2' >> /target/etc/fstab"
+    - |
+      cat <<'UNIT' > /target/etc/systemd/system/seed-awroberts-media.service
+      [Unit]
+      Description=Seed /dev/shm/awroberts-media from persistent HLS disk
+      RequiresMountsFor=/var/www/html/awroberts/awroberts-media
+      After=local-fs.target
+      Before=kubelet.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/sh -c 'mkdir -p /dev/shm/awroberts-media && cp -a /var/www/html/awroberts/awroberts-media/. /dev/shm/awroberts-media/ && chown -R awr:awr /dev/shm/awroberts-media'
+
+      [Install]
+      WantedBy=multi-user.target
+      UNIT
+    - curtin in-target --target=/target -- systemctl enable seed-awroberts-media.service
     - curtin in-target --target=/target -- usermod -aG docker $VM_USER
     - mkdir -p /target/home/$VM_USER/.ssh
     - "echo '$SSH_PUBKEY' > /target/home/$VM_USER/.ssh/authorized_keys"
