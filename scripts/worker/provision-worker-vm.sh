@@ -170,6 +170,11 @@ autoinstall:
       UNIT
     - curtin in-target --target=/target -- systemctl enable disable-virtio-offload.service
     - curtin in-target --target=/target -- usermod -aG docker $VM_USER
+    - mkdir -p /target/home/$VM_USER/.ssh
+    - "echo '$SSH_PUBKEY' > /target/home/$VM_USER/.ssh/authorized_keys"
+    - chmod 700 /target/home/$VM_USER/.ssh
+    - chmod 600 /target/home/$VM_USER/.ssh/authorized_keys
+    - curtin in-target --target=/target -- chown -R $VM_USER:$VM_USER /home/$VM_USER/.ssh
     - "echo '$VM_USER ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/$VM_USER"
     - chmod 440 /target/etc/sudoers.d/$VM_USER
     - shutdown -h now
