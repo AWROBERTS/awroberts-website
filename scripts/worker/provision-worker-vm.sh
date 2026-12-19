@@ -100,8 +100,8 @@ echo "Patching GRUB config..."
 
 # Force autoinstall + console=hvc0
 sed -i 's/set timeout=[0-9]*/set timeout=0/' "$GRUB_CFG"
-sed -i 's|^\(\s*linux\s.*\)---|  \1autoinstall console=hvc0 ---|' "$GRUB_CFG"
-sed -i '/autoinstall/! s|^\(\s*linux\s.*\)$|\1 autoinstall console=hvc0|' "$GRUB_CFG"
+sed -i 's|^\(\s*linux\s.*\)---|  \1autoinstall efi=novariables console=hvc0 ---|' "$GRUB_CFG"
+sed -i '/autoinstall/! s|^\(\s*linux\s.*\)$|\1 autoinstall efi=novariables console=hvc0|' "$GRUB_CFG"
 
 echo "=== Patched grub.cfg ==="
 cat "$GRUB_CFG"
@@ -151,6 +151,8 @@ autoinstall:
     - docker.io
 
   late-commands:
+    - curtin in-target --target=/target -- sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="efi=novariables console=hvc0"/' /etc/default/grub
+    - curtin in-target --target=/target -- update-grub
     - curtin in-target --target=/target -- usermod -aG docker $VM_USER
     - "echo '$VM_USER ALL=(ALL) NOPASSWD:ALL' > /target/etc/sudoers.d/$VM_USER"
     - chmod 440 /target/etc/sudoers.d/$VM_USER
