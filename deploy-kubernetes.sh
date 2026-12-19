@@ -78,6 +78,13 @@ main() {
 
   if worker_is_reachable; then
     echo "Worker VM reachable at ${WORKER_HOST} — skipping provisioning."
+    if ! ssh -o BatchMode=yes -o ConnectTimeout=5 "${WORKER_USER}@${WORKER_HOST}" true 2>/dev/null; then
+      echo "Refreshing stale SSH host keys for ${WORKER_HOST} / ${WORKER_IP}..."
+      for h in "${WORKER_HOST}" "${WORKER_IP}"; do
+        ssh-keygen -R "$h" >/dev/null 2>&1 || true
+      done
+      ssh-keyscan -H "${WORKER_HOST}" "${WORKER_IP}" >> ~/.ssh/known_hosts 2>/dev/null
+    fi
   else
     provision_worker_vm
   fi
