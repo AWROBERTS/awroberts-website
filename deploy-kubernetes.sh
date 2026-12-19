@@ -75,6 +75,10 @@ main() {
   load_env_file
   MAC_IP=$(getent hosts "$MAC_HOST" | awk '{print $1}')
   sudo ip route replace "${WORKER_IP%.*}.0/24" via "$MAC_IP" dev enp1s0
+  CONN_NAME=$(nmcli -t -f NAME,DEVICE con show --active | grep ':enp1s0$' | cut -d: -f1)
+  if [[ -n "$CONN_NAME" ]]; then
+    sudo nmcli con modify "$CONN_NAME" ipv4.routes "${WORKER_IP%.*}.0/24 $MAC_IP"
+  fi
 
   if worker_is_reachable; then
     echo "Worker VM reachable at ${WORKER_HOST} — skipping provisioning."
