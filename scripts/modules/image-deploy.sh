@@ -868,10 +868,10 @@ notes_and_status() {
   echo "=============================="
   local path code
   for path in / /stream/index.m3u8 /stream/mobile/index.m3u8 /background-poster.png /deployment.json; do
-    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://${site_host}${path}")"
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --resolve "${site_host}:443:127.0.0.1" "https://${site_host}${path}")"
     printf '  %-28s %s\n' "${path}" "${code:-error}"
   done
-  echo "  served cert: $(echo | openssl s_client -connect "${site_host}:443" -servername "${site_host}" 2>/dev/null \
+  echo "  served cert: $(echo | openssl s_client -connect "127.0.0.1:443" -servername "${site_host}" 2>/dev/null \
     | openssl x509 -noout -enddate 2>/dev/null || echo unavailable)"
 
   echo
