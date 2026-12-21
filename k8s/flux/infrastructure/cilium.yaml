@@ -5,7 +5,7 @@ metadata:
   namespace: kube-system
 spec:
   interval: 24h
-  url: https://cilium.io
+  url: https://helm.cilium.io
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
