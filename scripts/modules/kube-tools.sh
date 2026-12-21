@@ -73,6 +73,31 @@ install_kube_tools() {
 }
 
 # ----------------------------------------------------------------------------
+# Install Flux CLI (idempotent)
+# ----------------------------------------------------------------------------
+install_flux_cli() {
+  local flux_ver="${FLUX_VERSION:-2.10.2}"
+  if command -v flux >/dev/null 2>&1 && [[ "$(flux --version 2>/dev/null)" == *"${flux_ver}"* ]]; then
+    echo "   Flux CLI already at v${flux_ver}."
+    return 0
+  fi
+
+  echo "=== Installing Flux CLI v${flux_ver} ==="
+  local gh_host="github.com"
+  local arch
+  case "$(uname -m)" in
+    x86_64) arch="amd64" ;;
+    aarch64|arm64) arch="arm64" ;;
+    *) echo "ERROR: Unsupported architecture $(uname -m)" >&2; exit 1 ;;
+  esac
+
+  curl -fsSL "https://${gh_host}/fluxcd/flux2/releases/download/v${flux_ver}/flux_${flux_ver}_linux_${arch}.tar.gz" \
+    | sudo_if_needed tar -xz -C /usr/local/bin flux
+  sudo_if_needed chmod +x /usr/local/bin/flux
+  echo "✅ Flux CLI v${flux_ver} installed."
+}
+
+# ----------------------------------------------------------------------------
 # Configure kubelet (systemd cgroups)
 # ----------------------------------------------------------------------------
 configure_kubelet() {
@@ -120,6 +145,7 @@ configure_kubeconfig() {
 # ----------------------------------------------------------------------------
 setup_kube_tools() {
   install_kube_tools
+  install_flux_cli
   configure_kubelet
   # NOTE: validate_kubelet_runtime and configure_kubeconfig
   # should be called AFTER kubeadm init in cluster-bootstrap.sh
@@ -131,6 +157,9 @@ setup_kube_tools() {
 # ----------------------------------------------------------------------------
 upgrade_kube_tools() {
   local role="${1:-worker}"
+  if [[ "${role}" == "control-plane" ]]; then
+    install_flux_cli
+  fi
   echo "=== Checking for Kubernetes patch updates (${role}) ==="
 
   # Remove any stale manual binaries in /usr/local/bin that shadow /usr/bin/kube*

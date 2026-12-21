@@ -325,24 +325,16 @@ ensure_metrics_server() {
 }
 
 # -----------------------------
-# ENSURE TRAEFIK HELM
+# ENSURE FLUX GITOPS
 # -----------------------------
-ensure_traefik_helm() {
-  echo "🔧 Ensuring Traefik controller is installed via Helm..."
+ensure_flux_gitops() {
+  echo "🔄 Ensuring Flux CD is installed and reconciled..."
 
   local gh_host="github.com"
   local gw_path="/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml"
-  local gw_crd_url="https://${gh_host}${gw_path}"
+  kubectl apply --server-side --force-conflicts -f "https://${gh_host}${gw_path}"
 
-  local traefik_host="traefik.github.io"
-  local traefik_repo_url="https://${traefik_host}/charts"
-
-  kubectl apply --server-side --force-conflicts -f "${gw_crd_url}"
-
-  helm repo add traefik "${traefik_repo_url}" >/dev/null 2>&1 || true
-  helm repo update traefik >/dev/null 2>&1
-
-  # Transfer ownership of existing GatewayClass to the traefik Helm release
+  # Transfer ownership of existing GatewayClass to the traefik Helm release if needed
   if kubectl get gatewayclass traefik >/dev/null 2>&1; then
     kubectl label gatewayclass traefik app.kubernetes.io/managed-by=Helm --overwrite >/dev/null
     kubectl annotate gatewayclass traefik \
@@ -351,23 +343,22 @@ ensure_traefik_helm() {
       --overwrite >/dev/null
   fi
 
-  helm upgrade --install traefik traefik/traefik \
-    --namespace traefik \
-    --create-namespace \
-    --hide-notes \
-    -f "${PROJECT_ROOT}/traefik/traefik-values.yaml"
+  kubectl apply -f "${PROJECT_ROOT}/k8s/flux/clusters/awroberts/flux-system/gotk-components.yaml"
 
-  local rbac_out
-  rbac_out="$(kubectl apply -f "${PROJECT_ROOT}/traefik/traefik-gateway-rbac.yaml")"
-  echo "${rbac_out}"
-
-  if echo "${rbac_out}" | grep -qv ' unchanged$'; then
-    kubectl rollout restart deploy/traefik -n traefik
+  if ! kubectl get secret flux-system -n flux-system >/dev/null 2>&1; then
+    echo "🔑 Generating Flux SSH deploy key..."
+    flux create secret git flux-system \
+      --url="ssh://git@${gh_host}/AWROBERTS/awroberts-website.git"
+    echo "⚠️  Add the ssh-ecdsa public key printed above to GitHub -> Settings -> Deploy keys (read-only), then re-run."
+    exit 1
   fi
 
+  kubectl apply -k "${PROJECT_ROOT}/k8s/flux/clusters/awroberts"
+  flux reconcile source git flux-system >/dev/null
+  flux reconcile kustomization infrastructure --with-source >/dev/null
   kubectl rollout status deploy/traefik -n traefik --timeout=180s
 
-  echo "✅ Traefik installed or updated."
+  echo "✅ Flux CD and Traefik reconciled."
 }
 
 generate_deployment_json() {
@@ -667,23 +658,37 @@ EOF
 }
 
 # -----------------------------
-# DEPLOY WITH HELM
+# DEPLOY WITH FLUX
 # -----------------------------
-deploy_with_helm() {
-  echo "🚀 Deploying with Helm using image tag ${IMAGE_TAG}"
+deploy_with_flux() {
+  echo "🚀 Reconciling ${HELM_RELEASE} via Flux with image tag ${IMAGE_TAG}"
 
-  echo "📦 Ensuring namespace ${NAMESPACE} exists..."
   kubectl create namespace "${NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
 
-  helm upgrade --install "${HELM_RELEASE}" "${HELM_CHART_PATH}" \
-    --namespace "${NAMESPACE}" \
-    --set image.repository="${APP_IMAGE_NAME_BASE}" \
-    --set image.tag="${IMAGE_TAG}" \
-    --set image.pullPolicy="Never" \
-    --set backgroundVideo.nginx.image.repository="${BG_IMAGE_NAME_BASE}" \
-    --set backgroundVideo.nginx.image.tag="${IMAGE_TAG}" \
-    --set backgroundVideo.nginx.image.pullPolicy="Never" \
-    --set traefik.tls.secretName="${TLS_SECRET_NAME}"
+  cat <<EOF | kubectl apply -f -
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ${HELM_RELEASE}-runtime-values
+  namespace: ${NAMESPACE}
+data:
+  values.yaml: |
+    image:
+      repository: ${APP_IMAGE_NAME_BASE}
+      tag: "${IMAGE_TAG}"
+      pullPolicy: Never
+    backgroundVideo:
+      nginx:
+        image:
+          repository: ${BG_IMAGE_NAME_BASE}
+          tag: "${IMAGE_TAG}"
+          pullPolicy: Never
+    traefik:
+      tls:
+        secretName: ${TLS_SECRET_NAME}
+EOF
+
+  flux reconcile helmrelease "${HELM_RELEASE}" -n "${NAMESPACE}" --with-source
 }
 
 # -----------------------------
@@ -772,9 +777,9 @@ deploy_images() {
   import_all_images
 
   ensure_metrics_server
-  ensure_traefik_helm
+  ensure_flux_gitops
   ensure_tls_secret
-  deploy_with_helm
+  deploy_with_flux
   publish_deployment_json
 
   cleanup_old_images "${APP_IMAGE_NAME_BASE}" "${RETENTION_DAYS}" "${APP_FULL_IMAGE}"
