@@ -1,0 +1,76 @@
+log:
+  level: INFO
+
+accessLog:
+  enabled: true
+  format: json
+
+providers:
+  kubernetesGateway:
+    enabled: true
+    experimentalChannel: false
+    namespaces:
+      - traefik
+      - awroberts
+
+additionalArguments:
+  - "--entrypoints.websecure.http.tls=true"
+
+gateway:
+  enabled: false
+  name: traefik
+
+rbac:
+  enabled: true
+
+hostNetwork: true
+
+nodeSelector:
+  node-role.kubernetes.io/control-plane: ""
+
+tolerations:
+  - key: "node-role.kubernetes.io/control-plane"
+    operator: "Exists"
+    effect: "NoSchedule"
+
+securityContext:
+  runAsUser: 0
+  runAsGroup: 0
+  runAsNonRoot: false
+  allowPrivilegeEscalation: true
+  capabilities:
+    add:
+      - NET_BIND_SERVICE
+
+deployment:
+  replicas: 1
+  terminationGracePeriodSeconds: 10
+
+updateStrategy:
+  type: Recreate
+
+ports:
+  web:
+    port: 80
+    expose:
+      default: true
+
+  websecure:
+    port: 443
+    expose:
+      default: true
+
+  traefik:
+    port: 9000
+    expose:
+      default: false
+
+  metrics:
+    port: 9001
+    expose:
+      default: false
+
+service:
+  enabled: true
+  spec:
+    type: ClusterIP
