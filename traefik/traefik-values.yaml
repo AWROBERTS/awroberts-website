@@ -5,6 +5,9 @@ accessLog:
   enabled: true
   format: json
 
+ingressClass:
+  enabled: false
+
 providers:
   kubernetesGateway:
     enabled: true
@@ -12,6 +15,8 @@ providers:
     namespaces:
       - traefik
       - awroberts
+  kubernetesIngress:
+    enabled: false
 
 additionalArguments:
   - "--entrypoints.websecure.http.tls=true"
