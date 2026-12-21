@@ -343,7 +343,7 @@ ensure_flux_gitops() {
       --overwrite >/dev/null
   fi
 
-  kubectl apply -f "${PROJECT_ROOT}/k8s/flux/clusters/awroberts/flux-system/gotk-components.yaml"
+  kubectl apply --server-side --force-conflicts -f "${PROJECT_ROOT}/k8s/flux/clusters/awroberts/flux-system/gotk-components.yaml"
 
   if ! kubectl get secret flux-system -n flux-system >/dev/null 2>&1; then
     echo "🔑 Generating Flux SSH deploy key..."
@@ -353,7 +353,7 @@ ensure_flux_gitops() {
     exit 1
   fi
 
-  kubectl apply -k "${PROJECT_ROOT}/k8s/flux/clusters/awroberts"
+  kubectl apply --server-side --force-conflicts -k "${PROJECT_ROOT}/k8s/flux/clusters/awroberts"
   flux reconcile source git flux-system >/dev/null
   flux reconcile kustomization infrastructure --with-source >/dev/null
   kubectl rollout status deploy/traefik -n traefik --timeout=180s
@@ -688,6 +688,7 @@ data:
         secretName: ${TLS_SECRET_NAME}
 EOF
 
+  flux reconcile kustomization apps --with-source >/dev/null
   flux reconcile helmrelease "${HELM_RELEASE}" -n "${NAMESPACE}" --with-source
 }
 
