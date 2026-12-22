@@ -77,7 +77,7 @@ export function initVideoSystem() {
           cacheBustUrl,
           (freshPoster) => {
             const elapsed = performance.now() - fetchStart;
-            const nextDelay = Math.max(50, 500 - elapsed);
+            const nextDelay = Math.max(100, 1000 - elapsed);
 
             if (requestTimestamp < latestRenderedTimestamp) {
               console.warn("Discarding out-of-order network frame to prevent time-travel glitch");
@@ -95,7 +95,7 @@ export function initVideoSystem() {
           },
           (err) => {
             console.warn("Mobile packet fetch slip, retrying...", err);
-            setTimeout(fetchNextMobileFrame, 500);
+            setTimeout(fetchNextMobileFrame, 1000);
           }
         );
       }
