@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: split-dns
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-lan-config
+  namespace: split-dns
+data:
+  Corefile: |
+    .:53 {
+        bind 192.168.1.108
+        errors
+        health :8053
+        hosts {
+            192.168.1.108 awroberts.co.uk www.awroberts.co.uk
+            fallthrough
+        }
+        forward . 1.1.1.1 8.8.8.8 {
+            max_concurrent 1000
+        }
+        cache 300
+        reload
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coredns-lan
+  namespace: split-dns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: coredns-lan
+  template:
+    metadata:
+      labels:
+        app: coredns-lan
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: awr
+      hostNetwork: true
+      dnsPolicy: Default
+      containers:
+        - name: coredns
+          image: coredns/coredns:1.12.0
+          args:
+            - -conf
+            - /etc/coredns/Corefile
+          ports:
+            - containerPort: 53
+              hostIP: 192.168.1.108
+              protocol: UDP
+            - containerPort: 53
+              hostIP: 192.168.1.108
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              host: 127.0.0.1
+              path: /health
+              port: 8053
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+          volumeMounts:
+            - name: config-volume
+              mountPath: /etc/coredns
+              readOnly: true
+      volumes:
+        - name: config-volume
+          configMap:
+            name: coredns-lan-config
