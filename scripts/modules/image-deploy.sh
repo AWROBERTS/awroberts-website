@@ -873,7 +873,7 @@ notes_and_status() {
   echo "🎞️ Live Checks (https://${site_host})"
   echo "=============================="
   local path code
-  for path in / /stream/index.m3u8 /stream/mobile/index.m3u8 /background-poster.png /deployment.json; do
+  for path in / /stream/index.m3u8 /background-poster.png /deployment.json; do
     code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --resolve "${site_host}:443:127.0.0.1" "https://${site_host}${path}")"
     printf '  %-28s %s\n' "${path}" "${code:-error}"
   done
