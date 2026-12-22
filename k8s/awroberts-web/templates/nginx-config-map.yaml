@@ -32,7 +32,7 @@ data:
         real_ip_recursive on;
 
         # Per-client rate limit.
-        limit_req_zone $binary_remote_addr zone=site_per_ip:10m rate=20r/s;
+        limit_req_zone $binary_remote_addr zone=site_per_ip:10m rate=60r/s;
 
         # HLS cache for /stream/ (see nginx.streamCache in values).
         proxy_cache_path {{ .Values.nginx.streamCache.path }} levels=1:2 keys_zone=hls_stream:32m
@@ -53,7 +53,7 @@ data:
 
             # Public poster image (proxied to background Nginx with 1s micro-cache)
             location = /background-poster.png {
-                limit_req zone=site_per_ip burst=40 nodelay;
+                limit_req zone=site_per_ip burst=100 nodelay;
                 proxy_pass http://{{ include "awroberts.fullname" . }}-background/background-poster.png;
                 proxy_set_header Host $host;
                 proxy_set_header X-Real-IP $remote_addr;
@@ -71,7 +71,7 @@ data:
             # Deploy diagnostics, from the deployment-json ConfigMap volume.
             # Exact match, so it wins over the .json regex below.
             location = /deployment.json {
-                limit_req zone=site_per_ip burst=40 nodelay;
+                limit_req zone=site_per_ip burst=100 nodelay;
                 default_type application/json;
                 alias {{ .Values.deploymentJson.mountPath }}/deployment.json;
                 add_header Cache-Control "no-cache";
@@ -79,28 +79,28 @@ data:
 
             # JSON files
             location ~* \.json$ {
-                limit_req zone=site_per_ip burst=40 nodelay;
+                limit_req zone=site_per_ip burst=100 nodelay;
                 default_type application/json;
                 try_files $uri =404;
             }
 
             # Fallback background image
             location = "{{ .Values.assets.fallbackImagePublicPath }}" {
-                limit_req zone=site_per_ip burst=40 nodelay;
+                limit_req zone=site_per_ip burst=100 nodelay;
                 alias "{{ .Values.media.mountPath }}/{{ .Values.assets.fallbackImage }}";
                 add_header Cache-Control "{{ .Values.assets.fallbackCacheControl }}";
             }
 
             # Font file
             location = "{{ .Values.assets.fontPublicPath }}" {
-                limit_req zone=site_per_ip burst=40 nodelay;
+                limit_req zone=site_per_ip burst=100 nodelay;
                 alias "{{ .Values.media.mountPath }}/{{ .Values.assets.fontFile }}";
                 add_header Cache-Control "{{ .Values.assets.fontCacheControl }}";
             }
 
             # Static assets
             location {{ .Values.assets.publicPath }}/ {
-                limit_req zone=site_per_ip burst=40 nodelay;
+                limit_req zone=site_per_ip burst=100 nodelay;
                 alias {{ .Values.assets.mountPath }}/;
                 add_header Cache-Control "public, max-age=31536000";
             }
@@ -147,7 +147,7 @@ data:
 
             # SPA fallback
             location / {
-                limit_req zone=site_per_ip burst=40 nodelay;
+                limit_req zone=site_per_ip burst=100 nodelay;
                 try_files $uri $uri/ "/{{ .Values.nginx.index }}";
             }
         }
