@@ -64,10 +64,10 @@ spec:
                       -loglevel error \
                       -ss "$offset" \
                       -i "$latest_segment" \
-                      -vf "scale=1280:-2:in_range=tv:out_range=pc" \
+                      -vf "scale=in_range=tv:out_range=pc" \
                       -c:v mjpeg \
                       -strict unofficial \
-                      -q:v 5 \
+                      -q:v 2 \
                       -frames:v 1 \
                       -f image2 \
                       /tmp/background-poster.png

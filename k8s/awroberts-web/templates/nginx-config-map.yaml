@@ -35,8 +35,8 @@ data:
         limit_req_zone $binary_remote_addr zone=site_per_ip:10m rate=20r/s;
 
         # HLS cache for /stream/ (see nginx.streamCache in values).
-        proxy_cache_path {{ .Values.nginx.streamCache.path }} levels=1:2 keys_zone=hls_stream:10m
-                         max_size={{ .Values.nginx.streamCache.maxSize }} inactive=60s use_temp_path=off;
+        proxy_cache_path {{ .Values.nginx.streamCache.path }} levels=1:2 keys_zone=hls_stream:32m
+                         max_size={{ .Values.nginx.streamCache.maxSize }} inactive=5m use_temp_path=off;
 
         server {
             listen {{ .Values.nginx.listenPort }};
