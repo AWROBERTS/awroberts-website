@@ -23,12 +23,13 @@ spec:
         kind: HelmRepository
         name: cilium
   values:
+    mtu: 1400
     kubeProxyReplacement: true
     bpf:
       masquerade: true
     nodePort:
       enabled: true
-    k8sServiceHost: awr
+    k8sServiceHost: 192.168.1.108
     k8sServicePort: 6443
     ipam:
       mode: kubernetes

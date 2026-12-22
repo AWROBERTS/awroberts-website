@@ -34,6 +34,38 @@ source "${MODULES_DIR}/cluster-access.sh"
 source "${MODULES_DIR}/join.sh"
 
 # ----------------------------------------------------------------------------
+# Clamp primary NIC MTU to 1400 to prevent PMTUD blackholes across VM NAT bridge
+# ----------------------------------------------------------------------------
+ensure_worker_mtu() {
+  local default_iface
+  default_iface="$(ip -4 route show default | awk '{print $5; exit}')"
+  if [[ -n "${default_iface}" ]]; then
+    local cur_mtu
+    cur_mtu="$(cat "/sys/class/net/${default_iface}/mtu" 2>/dev/null || echo 1500)"
+    if [[ "${cur_mtu}" -gt 1400 ]]; then
+      echo "=== Clamping ${default_iface} MTU (${cur_mtu} -> 1400) for VM bridge ==="
+      sudo_if_needed ip link set dev "${default_iface}" mtu 1400
+    fi
+  fi
+}
+
+# ----------------------------------------------------------------------------
+# Clamp primary NIC MTU to 1400 to prevent PMTUD blackholes across VM NAT bridge
+# ----------------------------------------------------------------------------
+ensure_worker_mtu() {
+  local default_iface
+  default_iface="$(ip -4 route show default | awk '{print $5; exit}')"
+  if [[ -n "${default_iface}" ]]; then
+    local cur_mtu
+    cur_mtu="$(cat "/sys/class/net/${default_iface}/mtu" 2>/dev/null || echo 1500)"
+    if [[ "${cur_mtu}" -gt 1400 ]]; then
+      echo "=== Clamping ${default_iface} MTU (${cur_mtu} -> 1400) for VM bridge ==="
+      sudo_if_needed ip link set dev "${default_iface}" mtu 1400
+    fi
+  fi
+}
+
+# ----------------------------------------------------------------------------
 # Worker orchestration
 # ----------------------------------------------------------------------------
 bootstrap_worker() {
@@ -41,6 +73,7 @@ bootstrap_worker() {
   load_env_file
 
   echo "=== [2] Node preflight ==="
+  ensure_worker_mtu
   prepare_node
 
   echo "=== [3] Containerd setup ==="
@@ -69,6 +102,7 @@ main() {
   if [[ -f /etc/kubernetes/kubelet.conf ]]; then
     echo "Worker already joined. Ensuring containerd and kubelet are enabled and running..."
     load_env_file
+    ensure_worker_mtu
     upgrade_kube_tools worker
     sudo_if_needed systemctl enable --now containerd kubelet
     return 0
