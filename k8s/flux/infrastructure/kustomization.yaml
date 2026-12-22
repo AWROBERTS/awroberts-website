@@ -5,6 +5,7 @@ resources:
   - traefik.yaml
   - traefik-gateway-rbac.yaml
   - monitoring.yaml
+  - split-dns.yaml
 configMapGenerator:
   - name: traefik-values
     namespace: traefik
