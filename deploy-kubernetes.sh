@@ -28,9 +28,19 @@ provision_worker_vm() {
 
 ensure_worker_ready_if_joined() {
   if ssh "${WORKER_USER}@${WORKER_HOST}" "test -f /etc/kubernetes/kubelet.conf"; then
-    echo "=== Worker already joined — ensuring containerd and kubelet are active ==="
-    ssh "${WORKER_USER}@${WORKER_HOST}" \
-      "echo '${WORKER_PASSWORD}' | sudo -S systemctl enable --now containerd kubelet"
+    echo "=== Worker already joined — ensuring MTU 1400, DNS, containerd and kubelet ==="
+    ssh "${WORKER_USER}@${WORKER_HOST}" bash -s <<EOF
+echo '${WORKER_PASSWORD}' | sudo -S bash -c '
+  IFACE=\$(ip -4 route show default | awk "{print \\$5; exit}")
+  if [[ -n "\$IFACE" ]]; then
+    ip link set dev "\$IFACE" mtu 1400 || true
+    mkdir -p /etc/systemd/resolved.conf.d
+    printf "[Resolve]\nDNS=1.1.1.1 8.8.8.8\nFallbackDNS=9.9.9.9\n" > /etc/systemd/resolved.conf.d/99-homelab.conf
+    systemctl restart systemd-resolved || true
+  fi
+  systemctl enable --now containerd kubelet
+'
+EOF
 
     echo "=== Waiting for worker node to report Ready ==="
     ssh "${CONTROL_PLANE_USER}@${CONTROL_PLANE_HOST}" \
