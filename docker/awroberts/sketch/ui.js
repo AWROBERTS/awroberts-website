@@ -101,9 +101,9 @@ export async function preloadUIAssets() {
 // -----------------------------
 export function initUI() {
   emailSize = awrWeb.constrain(
-    awrWeb.min(awrWeb.windowWidth, awrWeb.windowHeight) * 0.05,
-    16,
-    70
+    awrWeb.min(awrWeb.windowWidth, awrWeb.windowHeight) * 0.026,
+    13,
+    32
   );
 
   awrWeb.textFont('CURWENFONT');
@@ -119,12 +119,12 @@ export function initUI() {
 export function getEmailHitRect() {
   const margin = 30;
   const x = awrWeb.width - margin;
-  const y = margin;
+  const y = awrWeb.height - margin - emailSize;
 
   awrWeb.textSize(emailSize);
   const textW = awrWeb.textWidth(emailText);
 
-  const padLeft = emailSize * 0.8;
+  const padLeft = emailSize * 0.6;
   const padRight = emailSize * 0.2;
   const padY = emailSize * 0.25;
 
@@ -190,12 +190,21 @@ function openEmail() {
 // -----------------------------
 // SOCIAL ICONS
 // -----------------------------
-function drawSocialIcons() {
-  const size = emailSize * 0.8;
+function getSocialIconMetrics() {
+  const size = awrWeb.constrain(
+    awrWeb.min(awrWeb.windowWidth, awrWeb.windowHeight) * 0.036,
+    22,
+    38
+  );
   const margin = 30;
-  const gap = 14;
+  const gap = 16;
   const xStart = margin;
-  const yStart = margin + 10;
+  const yStart = awrWeb.height - margin - size;
+  return { size, margin, gap, xStart, yStart };
+}
+
+function drawSocialIcons() {
+  const { size, gap, xStart, yStart } = getSocialIconMetrics();
 
   hoveringSocial = -1;
 
@@ -203,10 +212,8 @@ function drawSocialIcons() {
   const alpha = fadeProgress * 255;
 
   socialLinks.forEach((item, i) => {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const x = xStart + col * (size + gap);
-    const y = yStart + row * (size + gap) - 5;
+    const x = xStart + i * (size + gap);
+    const y = yStart;
 
     const icon = icons[item.imgKey];
 
@@ -278,48 +285,37 @@ function drawDeploymentInfo() {
 
   awrWeb.textSize(baseSize);
   awrWeb.fill(255);
-  // Force typography to anchor strictly to its true vertical middle axis
-  awrWeb.textAlign(awrWeb.RIGHT, awrWeb.CENTER);
+  awrWeb.textAlign(awrWeb.LEFT, awrWeb.CENTER);
 
-  // Measure the widest version string to maintain a rock-solid column channel
-  const maxVersionW = softwareEntries.reduce((max, e) => Math.max(max, awrWeb.textWidth(e.value)), 0);
-
-  const rightX = awrWeb.width - margin;
-  const valueX = rightX;
-  const logoX = rightX - maxVersionW - (boxSize * 2.2);
-
-  let rightY = awrWeb.height - margin - (rowHeight * softwareEntries.length);
+  const logoTextGap = boxSize * 0.45;
+  const itemGap = boxSize * 1.35;
+  const maxTopWidth = awrWeb.width - margin * 2;
+  let curX = margin;
+  let curY = margin;
 
   for (const { logoKey, value } of softwareEntries) {
-    // Calculate the concrete grid row midpoint coordinate for this row line
-    const rowMidpointY = rightY + (rowHeight / 2);
-
-    // Render version text anchored neatly off that center tracking line
-    awrWeb.text(value, valueX, rowMidpointY);
-
+    const textW = awrWeb.textWidth(value);
+    const itemW = boxSize + logoTextGap + textW;
+    if (curX > margin && curX + itemW > margin + maxTopWidth) {
+      curX = margin;
+      curY += rowHeight * 1.15;
+    }
+    const rowMidpointY = curY + (rowHeight / 2);
     if (logoKey) {
       const img = icons[logoKey];
       if (img && img.width > 0) {
         const scale = Math.min(boxSize / img.width, boxSize / img.height);
         const w = img.width * scale;
         const h = img.height * scale;
-
-        // Center the graphics container perfectly onto the same midpoint line pixel
-        const cx = logoX + (boxSize - w) / 2;
-        const cy = rowMidpointY - (h / 2);
-
         awrWeb.push();
-        awrWeb.image(img, cx, cy, w, h);
+        awrWeb.image(img, curX + (boxSize - w) / 2, rowMidpointY - (h / 2), w, h);
         awrWeb.pop();
       }
     }
-
-    rightY += rowHeight;
+    awrWeb.text(value, curX + boxSize + logoTextGap, rowMidpointY);
+    curX += itemW + itemGap;
   }
 
-  // ====================================================
-  // 2. BOTTOM LEFT: STRUCTURAL CLUSTER INFO
-  // ====================================================
   const clusterTopology = [
     { target: 'Cluster Load-Balancer', value: diag.awroberts?.service?.clusterIP ?? 'N/A', extra: 'Traefik Ingress Routing' },
     { target: 'Node: awr [amd64]',     value: diag.pods?.web?.ip ?? 'N/A',               extra: 'awroberts-web-pod' },
@@ -327,9 +323,9 @@ function drawDeploymentInfo() {
   ];
 
   awrWeb.textAlign(awrWeb.LEFT, awrWeb.TOP);
-
+  const { size: socialSize } = getSocialIconMetrics();
   const leftX = margin;
-  let leftY = awrWeb.height - margin - (rowHeight * clusterTopology.length * 1.5);
+  let leftY = awrWeb.height - margin - socialSize - 22 - (rowHeight * clusterTopology.length * 1.5);
 
   for (const { target, value, extra } of clusterTopology) {
     awrWeb.fill(255);
@@ -350,17 +346,11 @@ export function handlePointerActivation(px, py) {
     return true;
   }
 
-  const size = emailSize * 0.8;
-  const margin = 30;
-  const gap = 14;
-  const xStart = margin;
-  const yStart = margin + 10;
+  const { size, gap, xStart, yStart } = getSocialIconMetrics();
 
   for (let i = 0; i < socialLinks.length; i++) {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const x = xStart + col * (size + gap);
-    const y = yStart + row * (size + gap);
+    const x = xStart + i * (size + gap);
+    const y = yStart;
 
     if (pointInBox(px, py, x, y, size)) {
       openSocial(i);
