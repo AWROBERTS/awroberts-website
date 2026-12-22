@@ -79,7 +79,7 @@ spec:
                     step=$(( (step + 1) % 4 ))
                   fi
 
-                  sleep 0.5
+                  sleep 1
                 done
               }
 
