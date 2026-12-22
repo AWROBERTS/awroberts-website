@@ -64,6 +64,7 @@ spec:
                       -loglevel error \
                       -ss "$offset" \
                       -i "$latest_segment" \
+                      -vf "scale=in_range=tv:out_range=pc" \
                       -c:v mjpeg \
                       -q:v 2 \
                       -frames:v 1 \
