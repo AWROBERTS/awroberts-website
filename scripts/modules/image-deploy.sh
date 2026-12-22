@@ -589,6 +589,21 @@ generate_deployment_json() {
   local p5_js_version
   p5_js_version="$(get_p5_js_version "${web_pod_name}")"
 
+  local flux_version
+  flux_version="$(flux version --client -o json 2>/dev/null | jq -r '.flux // "N/A"' 2>/dev/null || echo "N/A")"
+
+  local coredns_version
+  coredns_version="$(kubectl -n split-dns get deploy coredns-lan -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null | awk -F: '{print $2}')"
+  coredns_version="${coredns_version:-N/A}"
+
+  local prometheus_version
+  prometheus_version="$(kubectl -n monitoring get statefulset prometheus-kube-prometheus-stack -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null | awk -F: '{print $2}')"
+  prometheus_version="${prometheus_version:-N/A}"
+
+  local grafana_version
+  grafana_version="$(kubectl -n monitoring get deploy kube-prometheus-stack-grafana -o jsonpath='{.spec.template.spec.containers[?(@.name=="grafana")].image}' 2>/dev/null | awk -F: '{print $2}')"
+  grafana_version="${grafana_version:-N/A}"
+
   cat > "${output_file}" <<EOF
 {
   "containerd": {
@@ -608,6 +623,18 @@ generate_deployment_json() {
   },
   "helm": {
     "version": "${helm_version}"
+  },
+  "flux": {
+    "version": "${flux_version}"
+  },
+  "coredns": {
+    "version": "${coredns_version}"
+  },
+  "prometheus": {
+    "version": "${prometheus_version}"
+  },
+  "grafana": {
+    "version": "${grafana_version}"
   },
   "awroberts": {
     "service": {
@@ -879,6 +906,18 @@ notes_and_status() {
   done
   echo "  served cert: $(echo | openssl s_client -connect "127.0.0.1:443" -servername "${site_host}" 2>/dev/null \
     | openssl x509 -noout -enddate 2>/dev/null || echo unavailable)"
+
+  echo
+  echo "=============================="
+  echo "📊 Observability & Split-Horizon DNS"
+  echo "=============================="
+  echo "Split-Horizon CoreDNS (split-dns):"
+  kubectl -n split-dns get deploy coredns-lan -o wide 2>/dev/null || echo "coredns-lan not found"
+  echo "  LAN DNS lookup (192.168.1.108): $(dig +short +time=2 @192.168.1.108 "${site_host}" 2>/dev/null || echo unavailable)"
+
+  echo
+  echo "Monitoring Stack (monitoring):"
+  kubectl -n monitoring get deploy,statefulset -o wide 2>/dev/null || echo "monitoring stack not found"
 
   echo
   echo "=============================="

@@ -49,6 +49,10 @@ export async function preloadUIAssets() {
     icons['logo-docker'],
     icons['logo-containerd'],
     icons['logo-gatewayapi'],
+    icons['logo-flux'],
+    icons['logo-coredns'],
+    icons['logo-prometheus'],
+    icons['logo-grafana'],
   ] = await Promise.all([
     awrWeb.loadImage('/assets/github.png'),
     awrWeb.loadImage('/assets/linkedin.png'),
@@ -63,6 +67,10 @@ export async function preloadUIAssets() {
     awrWeb.loadImage('/assets/logos/docker.png'),
     awrWeb.loadImage('/assets/logos/containerd.png'),
     awrWeb.loadImage('/assets/logos/gatewayapi.png'),
+    awrWeb.loadImage('/assets/logos/flux.png'),
+    awrWeb.loadImage('/assets/logos/coredns.png'),
+    awrWeb.loadImage('/assets/logos/prometheus.png'),
+    awrWeb.loadImage('/assets/logos/grafana.png'),
   ]);
 }
 
@@ -238,6 +246,10 @@ function drawDeploymentInfo() {
     { logoKey: 'logo-gatewayapi', value: diag.gatewayAPI?.version ?? 'N/A' },
     { logoKey: 'logo-helm',       value: diag.helm?.version ?? 'N/A' },
     { logoKey: 'logo-traefik',    value: diag.traefik?.build?.version ?? 'N/A' },
+    { logoKey: 'logo-flux',       value: diag.flux?.version ?? 'N/A' },
+    { logoKey: 'logo-coredns',    value: diag.coredns?.version ?? 'N/A' },
+    { logoKey: 'logo-prometheus', value: diag.prometheus?.version ?? 'N/A' },
+    { logoKey: 'logo-grafana',    value: diag.grafana?.version ?? 'N/A' },
     { logoKey: 'logo-hlsjs',      value: diag.libraries?.['hls.js']?.version ?? 'N/A' },
     { logoKey: 'logo-p5js',       value: diag.libraries?.['p5.js']?.version ?? 'N/A' }
   ];
