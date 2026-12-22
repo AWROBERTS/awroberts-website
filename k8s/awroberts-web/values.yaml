@@ -57,10 +57,10 @@ nginx:
 
   streamCache:
     path: /var/cache/nginx/stream
-    maxSize: 400m
-    sizeLimit: 512Mi
-    segmentTtl: 30s
-    playlistTtl: 1s
+    maxSize: 1500m
+    sizeLimit: 2Gi
+    segmentTtl: 60s
+    playlistTtl: 2s
 
   mimeTypes:
     ttf: "font/ttf"
