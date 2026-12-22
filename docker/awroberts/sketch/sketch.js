@@ -41,10 +41,11 @@ const sketch = (awrWeb) => {
   bindUIP5(awrWeb);
   bindScanLinesP5(awrWeb);
 
-  awrWeb.setup = () => {
-    Promise.all([preloadVideoAssets(), preloadUIAssets()]).catch((err) =>
-      console.warn('Background asset preload slip:', err)
+  awrWeb.setup = async () => {
+    preloadUIAssets().catch((err) =>
+      console.warn('UI asset preload slip:', err)
     );
+    await preloadVideoAssets();
 
     awrWeb.pixelDensity(getOverlayPixelDensity());
 

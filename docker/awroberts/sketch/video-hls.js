@@ -37,7 +37,7 @@ const POSTER_URL = "/background-poster.png";
 // PRELOAD
 // -----------------------------
 export async function preloadVideoAssets() {
-  bgPosterImg = await awrWeb.loadImage(POSTER_URL + '?v=' + Date.now());
+  bgPosterImg = await awrWeb.loadImage(POSTER_URL);
 }
 
 // -----------------------------
