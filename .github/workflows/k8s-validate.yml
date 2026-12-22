@@ -1,0 +1,30 @@
+name: Validate Kubernetes & Scripts
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate shell script syntax
+        run: |
+          find . -name '*.sh' -print0 | xargs -0 -n1 bash -n
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Validate awroberts-web Helm chart
+        run: |
+          helm lint k8s/awroberts-web
+          helm template awroberts-web k8s/awroberts-web > /dev/null
+
+      - name: Validate Flux Kustomizations
+        run: |
+          kubectl kustomize k8s/flux/infrastructure > /dev/null
+          kubectl kustomize k8s/flux/apps > /dev/null

@@ -11,3 +11,11 @@ awroberts-media
 
 # ignore local curwen font
 CURWENFONT.ttf
+# Local OS & Terraform artifacts
+.DS_Store
+**/.DS_Store
+.terraform/
+**/.terraform/
+*.auto.tfvars
+*.tfstate
+*.tfstate.*

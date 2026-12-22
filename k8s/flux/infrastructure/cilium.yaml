@@ -33,8 +33,23 @@ spec:
     k8sServicePort: 6443
     ipam:
       mode: kubernetes
+    prometheus:
+      enabled: true
+      serviceMonitor:
+        enabled: true
     hubble:
       enabled: true
+      metrics:
+        enableOpenMetrics: true
+        enabled:
+          - dns
+          - drop
+          - tcp
+          - flow
+          - port-distribution
+          - icmp
+        serviceMonitor:
+          enabled: true
       relay:
         enabled: true
       ui:
@@ -43,3 +58,7 @@ spec:
       replicas: 1
       nodeSelector:
         kubernetes.io/hostname: awr
+      prometheus:
+        enabled: true
+        serviceMonitor:
+          enabled: true
