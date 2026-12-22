@@ -66,6 +66,7 @@ spec:
                       -i "$latest_segment" \
                       -vf "scale=in_range=tv:out_range=pc" \
                       -c:v mjpeg \
+                      -strict unofficial \
                       -q:v 2 \
                       -frames:v 1 \
                       -f image2 \
