@@ -4,6 +4,7 @@ resources:
   - cilium.yaml
   - traefik.yaml
   - traefik-gateway-rbac.yaml
+  - monitoring.yaml
 configMapGenerator:
   - name: traefik-values
     namespace: traefik
