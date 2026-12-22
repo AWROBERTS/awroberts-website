@@ -22,7 +22,6 @@ export let bgPosterImg = null;
 export let isRecoveringFromStall = false;
 let watchdogFrozenSince = null;
 
-const HlsGlobal = window.Hls;
 
 // -----------------------------
 // MOBILE / DESKTOP SETUP SELECTION
@@ -283,7 +282,12 @@ function setupVideoEvents() {
 // HLS INITIALIZATION ENGINE (DESKTOP ONLY)
 // -----------------------------
 function setupHLS() {
-  if (HlsGlobal && HlsGlobal.isSupported()) {
+  const HlsGlobal = window.Hls;
+  if (!HlsGlobal) {
+    setTimeout(setupHLS, 50);
+    return;
+  }
+  if (HlsGlobal.isSupported()) {
     console.log("Using Desktop HLS.js engine wrapper");
     resetVideoFade();
 
