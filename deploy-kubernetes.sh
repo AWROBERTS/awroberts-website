@@ -29,17 +29,20 @@ provision_worker_vm() {
 ensure_worker_ready_if_joined() {
   if ssh "${WORKER_USER}@${WORKER_HOST}" "test -f /etc/kubernetes/kubelet.conf"; then
     echo "=== Worker already joined — ensuring MTU 1400, DNS, containerd and kubelet ==="
-    ssh "${WORKER_USER}@${WORKER_HOST}" bash -s <<EOF
-echo '${WORKER_PASSWORD}' | sudo -S bash -c '
-  IFACE=\$(ip -4 route show default | awk "{print \\$5; exit}")
-  if [[ -n "\$IFACE" ]]; then
-    ip link set dev "\$IFACE" mtu 1400 || true
-    mkdir -p /etc/systemd/resolved.conf.d
-    printf "[Resolve]\nDNS=1.1.1.1 8.8.8.8\nFallbackDNS=9.9.9.9\n" > /etc/systemd/resolved.conf.d/99-homelab.conf
-    systemctl restart systemd-resolved || true
-  fi
-  systemctl enable --now containerd kubelet
-'
+    WORKER_PASS="${WORKER_PASSWORD}" ssh "${WORKER_USER}@${WORKER_HOST}" "WORKER_PASS='${WORKER_PASSWORD}' bash -s" <<'EOF'
+echo "${WORKER_PASS}" | sudo -S bash -s <<'INNER'
+IFACE="$(ip -4 route show default | awk '{print $5; exit}')"
+if [[ -n "${IFACE}" ]]; then
+  ip link set dev "${IFACE}" mtu 1400 || true
+  mkdir -p /etc/systemd/resolved.conf.d
+  printf "[Resolve]
+DNS=1.1.1.1 8.8.8.8
+FallbackDNS=9.9.9.9
+" > /etc/systemd/resolved.conf.d/99-homelab.conf
+  systemctl restart systemd-resolved || true
+fi
+systemctl enable --now containerd kubelet
+INNER
 EOF
 
     echo "=== Waiting for worker node to report Ready ==="
