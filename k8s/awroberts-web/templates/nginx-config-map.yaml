@@ -51,13 +51,21 @@ data:
                 return 200;
             }
 
-            # Public poster image (proxied to background Nginx)
+            # Public poster image (proxied to background Nginx with 1s micro-cache)
             location = /background-poster.png {
                 limit_req zone=site_per_ip burst=40 nodelay;
                 proxy_pass http://{{ include "awroberts.fullname" . }}-background/background-poster.png;
                 proxy_set_header Host $host;
                 proxy_set_header X-Real-IP $remote_addr;
-                add_header Cache-Control "no-cache";
+                proxy_cache hls_stream;
+                proxy_cache_key $uri;
+                proxy_cache_lock on;
+                proxy_cache_valid 200 1s;
+                proxy_cache_use_stale updating error timeout http_500 http_502 http_503 http_504;
+                proxy_ignore_headers Cache-Control Expires Set-Cookie;
+                proxy_hide_header Cache-Control;
+                add_header Cache-Control "no-cache" always;
+                add_header X-Cache-Status $upstream_cache_status always;
             }
 
             # Deploy diagnostics, from the deployment-json ConfigMap volume.
