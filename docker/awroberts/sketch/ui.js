@@ -29,6 +29,28 @@ let glowColor =0;
 let fadeStartTime;
 let diag;
 
+// Render vector SVGs via HTMLImageElement -> p5.Graphics (p5 2.x loadImage uses createImageBitmap which rejects SVG Blobs)
+function loadSvgLogo(url, size = 128) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const g = awrWeb.createGraphics(size, size);
+      g.pixelDensity(1);
+      g.clear();
+      const natW = img.naturalWidth || size;
+      const natH = img.naturalHeight || size;
+      const scale = Math.min(size / natW, size / natH);
+      const w = natW * scale;
+      const h = natH * scale;
+      g.drawingContext.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+      resolve(g);
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
 // -----------------------------
 // PRELOAD
 // -----------------------------
@@ -58,19 +80,19 @@ export async function preloadUIAssets() {
     awrWeb.loadImage('/assets/linkedin.png'),
     awrWeb.loadImage('/assets/bandcamp.png'),
     awrWeb.loadImage('/assets/youtube.png'),
-    awrWeb.loadImage('/assets/logos/kubernetes.svg'),
-    awrWeb.loadImage('/assets/logos/helm.svg'),
-    awrWeb.loadImage('/assets/logos/traefik.svg'),
-    awrWeb.loadImage('/assets/logos/hlsjs.svg'),
-    awrWeb.loadImage('/assets/logos/p5js.svg'),
-    awrWeb.loadImage('/assets/logos/cilium.svg'),
-    awrWeb.loadImage('/assets/logos/docker.svg'),
-    awrWeb.loadImage('/assets/logos/containerd.svg'),
-    awrWeb.loadImage('/assets/logos/gatewayapi.svg'),
-    awrWeb.loadImage('/assets/logos/flux.svg'),
-    awrWeb.loadImage('/assets/logos/coredns.svg'),
-    awrWeb.loadImage('/assets/logos/prometheus.svg'),
-    awrWeb.loadImage('/assets/logos/grafana.svg'),
+    loadSvgLogo('/assets/logos/kubernetes.svg'),
+    loadSvgLogo('/assets/logos/helm.svg'),
+    loadSvgLogo('/assets/logos/traefik.svg'),
+    loadSvgLogo('/assets/logos/hlsjs.svg'),
+    loadSvgLogo('/assets/logos/p5js.svg'),
+    loadSvgLogo('/assets/logos/cilium.svg'),
+    loadSvgLogo('/assets/logos/docker.svg'),
+    loadSvgLogo('/assets/logos/containerd.svg'),
+    loadSvgLogo('/assets/logos/gatewayapi.svg'),
+    loadSvgLogo('/assets/logos/flux.svg'),
+    loadSvgLogo('/assets/logos/coredns.svg'),
+    loadSvgLogo('/assets/logos/prometheus.svg'),
+    loadSvgLogo('/assets/logos/grafana.svg'),
   ]);
 }
 
