@@ -285,22 +285,19 @@ function drawDeploymentInfo() {
 
   awrWeb.textSize(baseSize);
   awrWeb.fill(255);
-  awrWeb.textAlign(awrWeb.LEFT, awrWeb.CENTER);
+  awrWeb.textAlign(awrWeb.RIGHT, awrWeb.CENTER);
 
-  const logoTextGap = boxSize * 0.45;
-  const itemGap = boxSize * 1.35;
-  const maxTopWidth = awrWeb.width - margin * 2;
-  let curX = margin;
-  let curY = margin;
+  const maxVersionW = softwareEntries.reduce((max, e) => Math.max(max, awrWeb.textWidth(e.value)), 0);
+  const rightX = awrWeb.width - margin;
+  const valueX = rightX;
+  const logoX = rightX - maxVersionW - (boxSize * 1.6);
+
+  let topY = margin;
 
   for (const { logoKey, value } of softwareEntries) {
-    const textW = awrWeb.textWidth(value);
-    const itemW = boxSize + logoTextGap + textW;
-    if (curX > margin && curX + itemW > margin + maxTopWidth) {
-      curX = margin;
-      curY += rowHeight * 1.15;
-    }
-    const rowMidpointY = curY + (rowHeight / 2);
+    const rowMidpointY = topY + (rowHeight / 2);
+    awrWeb.text(value, valueX, rowMidpointY);
+
     if (logoKey) {
       const img = icons[logoKey];
       if (img && img.width > 0) {
@@ -308,31 +305,12 @@ function drawDeploymentInfo() {
         const w = img.width * scale;
         const h = img.height * scale;
         awrWeb.push();
-        awrWeb.image(img, curX + (boxSize - w) / 2, rowMidpointY - (h / 2), w, h);
+        awrWeb.image(img, logoX + (boxSize - w) / 2, rowMidpointY - (h / 2), w, h);
         awrWeb.pop();
       }
     }
-    awrWeb.text(value, curX + boxSize + logoTextGap, rowMidpointY);
-    curX += itemW + itemGap;
-  }
 
-  const clusterTopology = [
-    { target: 'Cluster Load-Balancer', value: diag.awroberts?.service?.clusterIP ?? 'N/A', extra: 'Traefik Ingress Routing' },
-    { target: 'Node: awr [amd64]',     value: diag.pods?.web?.ip ?? 'N/A',               extra: 'awroberts-web-pod' },
-    { target: 'Node: awr-ffmpeg [arm64]', value: diag.pods?.backgroundFfmpeg?.ip ?? 'N/A',  extra: 'background-ffmpeg-worker' },
-  ];
-
-  awrWeb.textAlign(awrWeb.LEFT, awrWeb.TOP);
-  const { size: socialSize } = getSocialIconMetrics();
-  const leftX = margin;
-  let leftY = awrWeb.height - margin - socialSize - 22 - (rowHeight * clusterTopology.length * 1.5);
-
-  for (const { target, value, extra } of clusterTopology) {
-    awrWeb.fill(255);
-    awrWeb.text(target, leftX, leftY);
-    awrWeb.text(`    IP: ${value}    ${extra}`, leftX, leftY + (baseSize * 1.1));
-
-    leftY += rowHeight * 1.6;
+    topY += rowHeight;
   }
 }
 
