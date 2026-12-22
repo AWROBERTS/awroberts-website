@@ -46,6 +46,9 @@ ensure_worker_mtu() {
       echo "=== Clamping ${default_iface} MTU (${cur_mtu} -> 1400) for VM bridge ==="
       sudo_if_needed ip link set dev "${default_iface}" mtu 1400
     fi
+    sudo_if_needed mkdir -p /etc/systemd/resolved.conf.d
+    printf "[Resolve]\nDNS=1.1.1.1 8.8.8.8\nFallbackDNS=9.9.9.9\n" | sudo_if_needed tee /etc/systemd/resolved.conf.d/99-homelab.conf >/dev/null
+    sudo_if_needed systemctl restart systemd-resolved || true
   fi
 }
 
