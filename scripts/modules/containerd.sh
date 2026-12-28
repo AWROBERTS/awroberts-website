@@ -13,7 +13,7 @@ install_containerd() {
   sudo_if_needed apt-get install -y ca-certificates curl gnupg
 
   local distro_id version_codename docker_host
-  distro_id="$(. /etc/os-release && echo "${ID_LIKE:-${ID}}" | awk '{print $1}')"
+  distro_id="$(. /etc/os-release && [[ "${ID}" == "linuxmint" ]] && echo "ubuntu" || echo "${ID}")"
   version_codename="$(. /etc/os-release && echo "${UBUNTU_CODENAME:-${VERSION_CODENAME}}")"
   docker_host="download.docker.com"
 
