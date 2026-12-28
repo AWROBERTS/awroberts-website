@@ -331,8 +331,10 @@ ensure_flux_gitops() {
   echo "🔄 Ensuring Flux CD is installed and reconciled..."
 
   local gh_host="github.com"
-  local gw_path="/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml"
+  local gw_path="/kubernetes-sigs/gateway-api/releases/download/v1.7.1/standard-install.yaml"
+  local prom_crd_path="/prometheus-operator/prometheus-operator/releases/download/v0.90.1/stripped-down-crds.yaml"
   kubectl apply --server-side --force-conflicts -f "https://${gh_host}${gw_path}"
+  kubectl apply --server-side --force-conflicts -f "https://${gh_host}${prom_crd_path}"
 
   # Transfer ownership of existing GatewayClass to the traefik Helm release if needed
   if kubectl get gatewayclass traefik >/dev/null 2>&1; then
