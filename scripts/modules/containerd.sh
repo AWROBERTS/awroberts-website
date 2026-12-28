@@ -9,6 +9,7 @@ source "${SHARED_DIR}/sudo-if-needed.sh"
 source "${SHARED_DIR}/load-env-file.sh"
 
 install_containerd() {
+  sudo_if_needed rm -f /etc/apt/sources.list.d/docker.list
   sudo_if_needed apt-get update -y
   sudo_if_needed apt-get install -y ca-certificates curl gnupg
 
