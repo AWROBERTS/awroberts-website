@@ -140,7 +140,6 @@ upgrade_kube_tools() {
 
     if [[ "${role}" == "control-plane" ]]; then
       cluster_ver="$(sudo_if_needed kubectl --kubeconfig=/etc/kubernetes/admin.conf version -o json 2>/dev/null \
-
         | sed -n 's/.*"gitVersion": *"v\([^"]*\)".*/\1/p' | tail -n 1 || true)"
     fi
 
