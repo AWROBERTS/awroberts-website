@@ -101,7 +101,7 @@ install_terraform_cli() {
 
   local tmp_dir
   tmp_dir="$(mktemp -d)"
-  curl -fsSL "https://hashicorp.com{tf_ver}/terraform_${tf_ver}_linux_${arch}.zip" -o "${tmp_dir}/terraform.zip"
+  curl -fsSL "https://releases.hashicorp.com/terraform/${tf_ver}/terraform_${tf_ver}_linux_${arch}.zip" -o "${tmp_dir}/terraform.zip"
   unzip -oq "${tmp_dir}/terraform.zip" -d "${tmp_dir}"
   sudo_if_needed install -m 0755 "${tmp_dir}/terraform" /usr/local/bin/terraform
   rm -rf "${tmp_dir}"
