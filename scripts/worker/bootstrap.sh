@@ -47,8 +47,12 @@ ensure_worker_mtu() {
       sudo_if_needed ip link set dev "${default_iface}" mtu 1400
     fi
     sudo_if_needed mkdir -p /etc/systemd/resolved.conf.d
-    printf "[Resolve]\nDNS=1.1.1.1 8.8.8.8\nFallbackDNS=9.9.9.9\n" | sudo_if_needed tee /etc/systemd/resolved.conf.d/99-homelab.conf >/dev/null
-    sudo_if_needed systemctl restart systemd-resolved || true
+    local desired_dns
+    desired_dns="$(printf "[Resolve]\nDNS=1.1.1.1 8.8.8.8\nFallbackDNS=9.9.9.9\n")"
+    if [[ "$(cat /etc/systemd/resolved.conf.d/99-homelab.conf 2>/dev/null || true)" != "${desired_dns}" ]]; then
+      printf "%s\n" "${desired_dns}" | sudo_if_needed tee /etc/systemd/resolved.conf.d/99-homelab.conf >/dev/null
+      sudo_if_needed systemctl restart systemd-resolved || true
+    fi
   fi
 }
 
@@ -86,8 +90,8 @@ bootstrap_worker() {
   load_env_file
 
   echo "=== [2] Node preflight ==="
-  ensure_worker_mtu
   ensure_hls_mount
+  ensure_worker_mtu
   prepare_node
 
   echo "=== [3] Containerd setup ==="
@@ -116,8 +120,8 @@ main() {
   if [[ -f /etc/kubernetes/kubelet.conf ]]; then
     echo "Worker already joined. Ensuring containerd and kubelet are enabled and running..."
     load_env_file
-    ensure_worker_mtu
     ensure_hls_mount
+    ensure_worker_mtu
     upgrade_kube_tools worker
     sudo_if_needed systemctl enable --now containerd kubelet
     return 0
