@@ -154,18 +154,24 @@ autoinstall:
     - curtin in-target --target=/target -- sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="efi=novariables console=hvc0"/' /etc/default/grub
     - curtin in-target --target=/target -- update-grub
     - |
+      cat <<'RULE' > /target/etc/udev/rules.d/10-disable-virtio-offload.rules
+      ACTION=="add", SUBSYSTEM=="net", KERNEL=="enp0s1", RUN+="/usr/sbin/ethtool -K enp0s1 tx off rx off tso off gso off gro off"
+      RULE
+    - |
       cat <<'UNIT' > /target/etc/systemd/system/disable-virtio-offload.service
       [Unit]
       Description=Disable virtio_net offloads to prevent macOS VZNAT kernel panic
       After=sys-subsystem-net-devices-enp0s1.device
+      Wants=network-pre.target
       Before=network-pre.target
 
       [Service]
       Type=oneshot
+      RemainAfterExit=yes
       ExecStart=/usr/sbin/ethtool -K enp0s1 tx off rx off tso off gso off gro off
 
       [Install]
-      WantedBy=multi-user.target
+      WantedBy=network-pre.target
       UNIT
     - curtin in-target --target=/target -- systemctl enable disable-virtio-offload.service
     - mkdir -p /target/var/www/html/awroberts/awroberts-media
