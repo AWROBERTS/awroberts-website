@@ -34,7 +34,6 @@ source "${MODULES_DIR}/containerd.sh"
 source "${MODULES_DIR}/kube-tools.sh"
 source "${MODULES_DIR}/cluster-bootstrap.sh"
 source "${MODULES_DIR}/networking.sh"
-source "${MODULES_DIR}/image-deploy.sh"
 
 # ----------------------------------------------------------------------------
 # Control-plane orchestration
@@ -63,9 +62,6 @@ bootstrap_control_plane() {
     echo "=== [6] Networking setup ==="
     setup_networking
   fi
-
-  echo "=== [7] Image deployment ==="
-  deploy_images
 
   echo "=== Control-plane bootstrap complete ==="
 }
