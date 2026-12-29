@@ -80,6 +80,11 @@ run_worker() {
   ssh -tt "${WORKER_USER}@${WORKER_HOST}" "bash /var/www/html/awroberts/scripts/worker/bootstrap.sh"
 }
 
+run_control_plane_deploy() {
+  echo "=== Running control-plane image & Flux deployment ==="
+  ssh -tt "${CONTROL_PLANE_USER}@${CONTROL_PLANE_HOST}" "bash /var/www/html/awroberts/scripts/control-plane/deploy.sh"
+}
+
 worker_is_reachable() {
   ping -c 1 -W 1 "${WORKER_HOST}" >/dev/null 2>&1
 }
@@ -116,6 +121,11 @@ main() {
   sync_to_worker
   sync_kubeconfig_to_worker
   run_worker
+
+  echo "=== Waiting for worker node (${WORKER_HOST}) to report Ready ==="
+  ssh "${CONTROL_PLANE_USER}@${CONTROL_PLANE_HOST}"     "kubectl wait --for=condition=Ready node/${WORKER_HOST} --timeout=120s"
+
+  run_control_plane_deploy
   echo "=== Deployment complete ==="
 }
 
