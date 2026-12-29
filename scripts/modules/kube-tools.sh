@@ -83,6 +83,31 @@ install_flux_cli() {
   echo "✅ Flux CLI v${flux_ver} installed."
 }
 
+install_terraform_cli() {
+  local tf_ver="${TERRAFORM_VERSION:-1.13.0}"
+  if command -v terraform >/dev/null 2>&1 && [[ "$(terraform version 2>/dev/null | head -n 1)" == *"v${tf_ver}"* ]]; then
+    echo "   Terraform CLI already at v${tf_ver}."
+    return 0
+  fi
+
+  echo "=== Installing Terraform CLI v${tf_ver} ==="
+  sudo_if_needed apt-get install -y -qq unzip
+  local arch
+  case "$(uname -m)" in
+    x86_64) arch="amd64" ;;
+    aarch64|arm64) arch="arm64" ;;
+    *) echo "ERROR: Unsupported architecture $(uname -m)" >&2; exit 1 ;;
+  esac
+
+  local tmp_dir
+  tmp_dir="$(mktemp -d)"
+  curl -fsSL "https://hashicorp.com{tf_ver}/terraform_${tf_ver}_linux_${arch}.zip" -o "${tmp_dir}/terraform.zip"
+  unzip -oq "${tmp_dir}/terraform.zip" -d "${tmp_dir}"
+  sudo_if_needed install -m 0755 "${tmp_dir}/terraform" /usr/local/bin/terraform
+  rm -rf "${tmp_dir}"
+  echo "✅ Terraform CLI v${tf_ver} installed."
+}
+
 configure_kubelet() { :; }
 
 validate_kubelet_runtime() {
@@ -101,6 +126,7 @@ setup_kube_tools() {
   install_kube_tools
   install_helm_cli
   install_flux_cli
+  install_terraform_cli
   configure_kubelet
 }
 
@@ -110,6 +136,7 @@ upgrade_kube_tools() {
   if [[ "${role}" == "control-plane" ]]; then
     install_helm_cli
     install_flux_cli
+    install_terraform_cli
   fi
 
   sudo_if_needed rm -f /usr/local/bin/kubeadm /usr/local/bin/kubelet /usr/local/bin/kubectl
