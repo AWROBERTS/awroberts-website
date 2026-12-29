@@ -19,3 +19,9 @@ CURWENFONT.ttf
 *.auto.tfvars
 *.tfstate
 *.tfstate.*
+
+# Terraform
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/crash.log
