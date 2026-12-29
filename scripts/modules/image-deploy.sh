@@ -350,9 +350,21 @@ ensure_flux_gitops() {
   if ! kubectl get secret flux-system -n flux-system >/dev/null 2>&1; then
     echo "🔑 Generating Flux SSH deploy key..."
     flux create secret git flux-system \
-      --url="ssh://git@${gh_host}/AWROBERTS/awroberts-website.git"
-    echo "⚠️  Add the ssh-ecdsa public key printed above to GitHub -> Settings -> Deploy keys (read-only), then re-run."
-    exit 1
+      --url="ssh://git@${gh_host}/AWROBERTS/awroberts-website.git" \
+      --silent
+
+    local pub_key
+    pub_key="$(kubectl get secret flux-system -n flux-system -o jsonpath='{.data.identity\.pub}' | base64 -d)"
+
+    if [[ -n "${GITHUB_TOKEN:-}" && -n "${TF_TOKEN_app_terraform_io:-}" && -d "${PROJECT_ROOT}/terraform" ]]; then
+      echo "🚀 Registering Flux deploy key on GitHub via HCP Terraform..."
+      terraform -chdir="${PROJECT_ROOT}/terraform" init -input=false
+      terraform -chdir="${PROJECT_ROOT}/terraform" apply -auto-approve -var="flux_deploy_key_pub=${pub_key}"
+    else
+      echo "✚ deploy key: ${pub_key}"
+      echo "⚠️  Set GITHUB_TOKEN and TF_TOKEN_app_terraform_io in awroberts-control-plane.env (or add the key manually in GitHub -> Settings -> Deploy keys), then re-run."
+      exit 1
+    fi
   fi
 
   kubectl apply --server-side --force-conflicts -k "${PROJECT_ROOT}/k8s/flux/clusters/awroberts"
