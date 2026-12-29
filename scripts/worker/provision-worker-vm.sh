@@ -148,7 +148,6 @@ autoinstall:
   packages:
     - curl
     - vim
-    - docker.io
     - ethtool
 
   late-commands:
@@ -187,7 +186,7 @@ autoinstall:
       WantedBy=multi-user.target
       UNIT
     - curtin in-target --target=/target -- systemctl enable seed-awroberts-media.service
-    - curtin in-target --target=/target -- usermod -aG docker $VM_USER
+    - curtin in-target --target=/target -- bash -c 'groupadd -f docker && usermod -aG docker $VM_USER'
     - mkdir -p /target/home/$VM_USER/.ssh
     - "echo '$SSH_PUBKEY' > /target/home/$VM_USER/.ssh/authorized_keys"
     - chmod 700 /target/home/$VM_USER/.ssh

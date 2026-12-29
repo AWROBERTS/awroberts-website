@@ -29,7 +29,9 @@ install_containerd() {
   sudo_if_needed apt-get update -y
   sudo_if_needed apt-get remove -y containerd docker.io docker-doc docker-compose podman-docker runc >/dev/null 2>&1 || true
 
-  sudo_if_needed apt-get install -y \
+  sudo_if_needed env DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    -o Dpkg::Options::="--force-confdef" \
+    -o Dpkg::Options::="--force-confold" \
     containerd.io \
     docker-ce \
     docker-ce-cli \
@@ -41,9 +43,10 @@ configure_containerd() {
   sudo_if_needed containerd config default | sudo tee /etc/containerd/config.toml >/dev/null
   sudo_if_needed sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
 
-  sudo_if_needed systemctl enable --now docker
   sudo_if_needed systemctl restart containerd
   sudo_if_needed systemctl enable containerd
+  sudo_if_needed systemctl reset-failed docker.service docker.socket >/dev/null 2>&1 || true
+  sudo_if_needed systemctl enable --now docker
 }
 
 upgrade_containerd() {
