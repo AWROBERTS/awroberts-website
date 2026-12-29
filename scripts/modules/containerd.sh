@@ -46,7 +46,8 @@ configure_containerd() {
   sudo_if_needed systemctl restart containerd
   sudo_if_needed systemctl enable containerd
   sudo_if_needed systemctl reset-failed docker.service docker.socket >/dev/null 2>&1 || true
-  sudo_if_needed systemctl enable --now docker
+  sudo_if_needed systemctl enable docker
+  sudo_if_needed systemctl restart docker
 }
 
 upgrade_containerd() {
