@@ -53,18 +53,28 @@ ensure_worker_mtu() {
 }
 
 # ----------------------------------------------------------------------------
-# Clamp primary NIC MTU to 1400 to prevent PMTUD blackholes across VM NAT bridge
+# Ensure persistent HLS disk (LABEL=hls on /dev/vdb) is mounted & /dev/shm seeded
 # ----------------------------------------------------------------------------
-ensure_worker_mtu() {
-  local default_iface
-  default_iface="$(ip -4 route show default | awk '{print $5; exit}')"
-  if [[ -n "${default_iface}" ]]; then
-    local cur_mtu
-    cur_mtu="$(cat "/sys/class/net/${default_iface}/mtu" 2>/dev/null || echo 1500)"
-    if [[ "${cur_mtu}" -gt 1400 ]]; then
-      echo "=== Clamping ${default_iface} MTU (${cur_mtu} -> 1400) for VM bridge ==="
-      sudo_if_needed ip link set dev "${default_iface}" mtu 1400
-    fi
+ensure_hls_mount() {
+  local media_dir="/var/www/html/awroberts/awroberts-media"
+  sudo_if_needed mkdir -p "${media_dir}"
+
+  if [[ -b /dev/vdb ]] && ! sudo_if_needed blkid /dev/vdb >/dev/null 2>&1; then
+    echo "Formatting uninitialized /dev/vdb with ext4 (LABEL=hls)..."
+    sudo_if_needed mkfs.ext4 -F -L hls /dev/vdb
+  fi
+
+  if ! grep -q "LABEL=hls" /etc/fstab 2>/dev/null; then
+    echo "LABEL=hls ${media_dir} ext4 defaults,nofail 0 2" | sudo_if_needed tee -a /etc/fstab >/dev/null
+  fi
+
+  sudo_if_needed systemctl daemon-reload
+  if ! mountpoint -q "${media_dir}"; then
+    sudo_if_needed mount "${media_dir}" || sudo_if_needed mount -a || true
+  fi
+
+  if systemctl list-unit-files seed-awroberts-media.service >/dev/null 2>&1; then
+    sudo_if_needed systemctl restart seed-awroberts-media.service || true
   fi
 }
 
@@ -77,6 +87,7 @@ bootstrap_worker() {
 
   echo "=== [2] Node preflight ==="
   ensure_worker_mtu
+  ensure_hls_mount
   prepare_node
 
   echo "=== [3] Containerd setup ==="
@@ -106,6 +117,7 @@ main() {
     echo "Worker already joined. Ensuring containerd and kubelet are enabled and running..."
     load_env_file
     ensure_worker_mtu
+    ensure_hls_mount
     upgrade_kube_tools worker
     sudo_if_needed systemctl enable --now containerd kubelet
     return 0
